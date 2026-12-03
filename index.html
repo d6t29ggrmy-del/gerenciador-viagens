@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<!-- Gerenciador de Viagens | v2.1 | 04/11/2026 08:06 | última alteração: campo "Trecho doméstico sai de" (coluna conexao_dom) para trocar de aeroporto por terra, ex.: chega em GRU e o doméstico sai de CGH; o nome da viagem ganha o aeroporto do doméstico | v2.0 | 24/10/2026 18:11 | última alteração: pesquisa com vários trechos (bilhete único x trechos separados, conexão, folgas, mala 23 kg), frequência por fases, consumo de cota por tipo de pesquisa, CSV preserva todas as colunas, campos em #DDEBF7 | v1.6 | 20/10/2026 18:40 | linha da cota em amarelo | v1.5 | 20/10/2026 18:35 | última alteração: botões Atualizar/Desconectar no cabeçalho, selo na última linha à direita | v1.4 | 12/10/2026 11:20 | alteração anterior: lista de voos encontrados por combinação de datas no cartão -->
+<!-- Gerenciador de Viagens | v2.2 | 03/12/2026 14:39 | última alteração: busca de aeroportos por cidade ou código nos campos Origem, Destino, Conexão e Trecho doméstico (3.245 aeroportos com voo regular, base OurAirports, nomes em português, sem acento); o CSV continua gravando só o código | v2.1 | 04/11/2026 08:06 | última alteração: campo "Trecho doméstico sai de" (coluna conexao_dom) para trocar de aeroporto por terra, ex.: chega em GRU e o doméstico sai de CGH; o nome da viagem ganha o aeroporto do doméstico | v2.0 | 24/10/2026 18:11 | última alteração: pesquisa com vários trechos (bilhete único x trechos separados, conexão, folgas, mala 23 kg), frequência por fases, consumo de cota por tipo de pesquisa, CSV preserva todas as colunas, campos em #DDEBF7 | v1.6 | 20/10/2026 18:40 | linha da cota em amarelo | v1.5 | 20/10/2026 18:35 | última alteração: botões Atualizar/Desconectar no cabeçalho, selo na última linha à direita | v1.4 | 12/10/2026 11:20 | alteração anterior: lista de voos encontrados por combinação de datas no cartão -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Gerenciador de Viagens</title>
@@ -113,6 +113,15 @@ header .lado .selo{align-self:flex-end;text-align:right}
 .resumoMulti{font-size:0.9412rem;line-height:1.5}
 .resumoMulti div{padding:0.3529rem 0;border-bottom:1px solid #EEF2F6}
 .resumoMulti a{color:var(--navy);font-weight:700}
+.aero-box{position:relative}
+.aero-lista{position:absolute;z-index:30;left:0;right:0;min-width:min(24rem,calc(100vw - 2rem));top:100%;margin:0.15rem 0 0;padding:0;list-style:none;background:#fff;border:1px solid var(--linha);border-radius:0.3529rem;box-shadow:0 0.3rem 0.9rem #13294B2e;max-height:19rem;overflow-y:auto}
+.aero-lista li{padding:0.4118rem 0.6471rem;cursor:pointer;line-height:1.3;border-bottom:1px solid #EEF2F6}
+.aero-lista li:last-child{border-bottom:0}
+.aero-lista li b{color:var(--navy)}
+.aero-lista li small{display:block;color:var(--suave);font-size:0.8235rem}
+.aero-lista li.ativo,.aero-lista li:hover{background:#EAF3FB}
+.aero-lista li.vazio{cursor:default;color:var(--suave)}
+.aero-lista li.vazio:hover{background:#fff}
 </style>
 </head>
 <body>
@@ -121,7 +130,7 @@ header .lado .selo{align-self:flex-end;text-align:right}
   <div class="lado">
   <div class="topo-dir"><button class="btn-topo" id="btnAtualizar">Atualizar dados</button><button class="btn-topo" id="btnEsquecer">Desconectar este navegador</button></div>
   <div class="cota" id="cota"><div class="num">Cota do mês: carregando…</div><div class="barra"><i id="barraCota"></i></div></div>
-  <div class="selo" aria-label="Versão do Gerenciador">v2.1 · 04-nov-26<br>8:06 am</div>
+  <div class="selo" aria-label="Versão do Gerenciador">v2.2 · 03-dez-26<br>2:39 pm</div>
   </div>
 </div></header>
 <main class="wrap">
@@ -143,8 +152,8 @@ header .lado .selo{align-self:flex-end;text-align:right}
     <p class="lembrete">O nome da viagem é montado com o passageiro e o destino, mais o mês e ano da ida (ex.: LISA-GRU-DEZ26). Use o nome principal da viagem no campo Passageiro.</p>
     <div class="grade">
       <div><label for="pass">Passageiro</label><input id="pass" required placeholder="Lisa" autocapitalize="characters"></div>
-      <div><label for="origem">Origem</label><input id="origem" value="XNA" maxlength="3" autocapitalize="characters"></div>
-      <div><label for="destino">Destino (aeroporto)</label><input id="destino" maxlength="3" placeholder="GRU" autocapitalize="characters"></div>
+      <div><label for="origem">Origem</label><input id="origem" class="aero" value="XNA" placeholder="cidade ou código" autocomplete="off" spellcheck="false"></div>
+      <div><label for="destino">Destino (aeroporto)</label><input id="destino" class="aero" placeholder="cidade ou código (ex.: GRU)" autocomplete="off" spellcheck="false"></div>
       <div><label for="ida">Ida</label><input id="ida" type="date"></div>
       <div><label for="volta">Volta</label><input id="volta" type="date"></div>
       <div><label for="flex">Flexibilidade</label>
@@ -171,9 +180,9 @@ header .lado .selo{align-self:flex-end;text-align:right}
               <option value="multi">Vários trechos (bilhete único x trechos separados)</option>
             </select>
             <div class="dica" id="dicaModo">O robô compara as passagens de origem a destino.</div></div>
-          <div class="soMulti" hidden><label for="conexao">Conexão para os trechos separados</label><input id="conexao" value="GRU" maxlength="3" autocapitalize="characters">
+          <div class="soMulti" hidden><label for="conexao">Conexão para os trechos separados</label><input id="conexao" class="aero" value="GRU" placeholder="cidade ou código" autocomplete="off" spellcheck="false">
             <div class="dica">Aeroporto onde o bilhete internacional chega e sai.</div></div>
-          <div class="soMulti" hidden><label for="conexaoDom">Trecho doméstico sai de (se for outro aeroporto)</label><input id="conexaoDom" maxlength="3" placeholder="em branco = mesmo da conexão" autocapitalize="characters">
+          <div class="soMulti" hidden><label for="conexaoDom">Trecho doméstico sai de (se for outro aeroporto)</label><input id="conexaoDom" class="aero" placeholder="em branco = mesmo da conexão" autocomplete="off" spellcheck="false">
             <div class="dica">Ex.: CGH. A troca entre os aeroportos é por terra; deixe folgas maiores.</div></div>
           <div class="soMulti" hidden><label for="folgaMin">Folga mínima entre bilhetes (h)</label><input id="folgaMin" type="number" min="1" step="0.5" value="3" inputmode="decimal"></div>
           <div class="soMulti" hidden><label for="folgaIdeal">Folga ideal até (h)</label><input id="folgaIdeal" type="number" min="1" step="0.5" value="5" inputmode="decimal">
@@ -206,6 +215,3330 @@ header .lado .selo{align-self:flex-end;text-align:right}
 </section>
 </main>
 
+<script type="text/plain" id="dadosAero">
+AAC|El Arish||Egito|El Arish|L|
+AAE|Annaba||Argélia|Annaba Rabah Bitat|L|
+AAL|Aalborg||Dinamarca|Aalborg|L|
+AAN|Al Ain||Emirados Árabes Unidos|Al Ain|L|
+AAR|Aarhus||Dinamarca|Aarhus|L|
+ABA|Abakan||Rússia|Abakan|L|
+ABB|Asaba||Nigéria|Asaba|L|
+ABD|Abadan||Irã|Abadan Ayatollah Jami|L|
+ABJ|Abidjan||Costa do Marfim|Félix-Houphouët-Boigny|L|
+ABQ|Albuquerque|NM|Estados Unidos|Albuquerque International Sunport|L|
+ABV|Abuja||Nigéria|Nnamdi Azikiwe|L|
+ABZ|Aberdeen||Reino Unido|Aberdeen|L|
+ACA|Acapulco|GRO|México|General Juan N. Álvarez|L|
+ACC|Accra||Gana|Kotoka|L|
+ACE|San Bartolomé||Espanha|César Manrique-Lanzarote|L|
+ADB|Gaziemir||Turquia|Adnan Menderes|L|
+ADD|Addis Ababa||Etiópia|Addis Ababa Bole|L|
+ADE|Aden||Iêmen|Aden|L|
+ADJ|Amã||Jordânia|Marka International (Amman Civil)|L|Amman
+ADL|Adelaide|SA|Austrália|Adelaide|L|
+ADZ|San Andrés||Colômbia|Gustavo Rojas Pinilla|L|
+AEP|Buenos Aires||Argentina|Aeroparque Jorge Newbery|L|
+AER|Sochi||Rússia|Sochi|L|
+AES|Ålesund||Noruega|Ålesund|L|
+AEY|Akureyri||Islândia|Akureyri|L|
+AGA|Agadir (Temsia)||Marrocos|Al Massira|L|
+AGP|Málaga||Espanha|Málaga-Costa del Sol|L|
+AGT|Ciudad del Este||Paraguai|Guaraní|L|
+AGU|Aguascalientes|AGU|México|Aguascalientes|L|
+AHB|Abha||Arábia Saudita|Abha|L|
+AJF|Al-Jawf||Arábia Saudita|Al-Jawf|L|
+AKL|Auckland||Nova Zelândia|Auckland|L|
+AKX|Aktobe||Cazaquistão|Aktobe|L|
+ALA|Almaty||Cazaquistão|Almaty|L|
+ALB|Albany|NY|Estados Unidos|Albany|L|
+ALC|Alicante||Espanha|Alicante-Elche Miguel Hernández|L|
+ALG|Argel||Argélia|Houari Boumediene|L|Algiers
+ALP|Aleppo||Síria|Aleppo|L|
+AMD|Ahmedabad||Índia|Sardar Vallabh Patel|L|
+AMM|Amã||Jordânia|Queen Alia|L|Amman
+AMQ|Ambon||Indonésia|Pattimura|L|
+AMS|Amsterdã||Países Baixos|Amsterdam Airport Schiphol|L|Amsterdam
+ANC|Anchorage|AK|Estados Unidos|Ted Stevens Anchorage|L|
+ANF|Antofagasta||Chile|Andrés Sabella Gálvez|L|
+ANU|Osbourn||Antígua e Barbuda|V. C. Bird|L|
+AOE|Eskişehir||Turquia|Hasan Polatkan|L|
+AOJ|Aomori||Japão|Aomori|L|
+APL|Nampula||Moçambique|Nampula|L|
+APW|Apia||Samoa|Faleolo|L|
+AQI|Qaisumah||Arábia Saudita|Qaisumah–Hafar Al-Batin|L|
+AQJ|Aqaba||Jordânia|King Hussein|L|
+AQP|Arequipa||Peru|Rodríguez Ballón|L|
+ARN|Estocolmo||Suécia|Stockholm-Arlanda|L|Stockholm
+ASB|Ashgabat||Turcomenistão|Ashgabat|L|
+ASF|Astrakhan||Rússia|Astrakhan Narimanovo Boris M. Kustodiev|L|
+ASR|Kayseri||Turquia|Kayseri Erkilet|L|
+ASU|Assunção||Paraguai|Silvio Pettirossi|L|Asunción
+ASW|Aswan||Egito|Aswan|L|
+ATH|Spata-Artemida||Grécia|Athens Eleftherios Venizelos|L|
+ATL|Atlanta|GA|Estados Unidos|Hartsfield Jackson Atlanta|L|
+ATQ|Amritsar||Índia|Sri Guru Ram Das Ji|L|
+ATZ|Asyut||Egito|Asyut|L|
+AUA|Oranjestad||Aruba|Queen Beatrix|L|
+AUH|Abu Dhabi||Emirados Árabes Unidos|Zayed|L|
+AUS|Austin|TX|Estados Unidos|Austin Bergstrom|L|
+AVV|Geelong/Melbourne|VIC|Austrália|Melbourne Avalon|L|
+AWA|Hawassa||Etiópia|Hawassa|L|
+AWZ|Ahvaz||Irã|Qasem Soleimani|L|
+AYT|Antalya||Turquia|Antalya|L|
+BAH|Manama||Barein|Bahrain|L|
+BAQ|Barranquilla||Colômbia|Ernesto Cortissoz|L|
+BAV|Baotou||China|Baotou Donghe|L|
+BAX|Barnaul||Rússia|Barnaul Gherman Titov|L|
+BBI|Bhubaneswar||Índia|Biju Patnaik|L|
+BBK|Kasane||Botsuana|Kasane|L|
+BBU|Bucareste||Romênia|Bucharest Băneasa Aurel Vlaicu|L|Bucharest
+BCD|Bacolod City||Filipinas|Bacolod-Silay|L|
+BCM|Bacău||Romênia|Bacău George Enescu International|L|
+BCN|Barcelona||Espanha|Josep Tarradellas Barcelona-El Prat|L|
+BCU|Bauchi||Nigéria|Sir Abubakar Tafawa Balewa Bauchi State|L|
+BDA|Hamilton||Bermudas|L.F. Wade|L|
+BDJ|Banjarbaru||Indonésia|Syamsudin Noor|L|
+BDL|Hartford|CT|Estados Unidos|Bradley|L|
+BDQ|Vadodara||Índia|Vadodara|L|
+BDS|Brindisi||Itália|Brindisi|L|
+BEG|Belgrado||Sérvia|Belgrade Nikola Tesla|L|Belgrade
+BEL|Belém|PA|Brasil|Val de Cans/Júlio Cezar Ribeiro|L|
+BEM|Oulad Yaich||Marrocos|Beni Mellal|L|
+BEN|Benina||Líbia|Benina|L|
+BER|Berlim||Alemanha|Berlin Brandenburg|L|Berlin
+BES|Brest||França|Brest Bretagne airport|L|
+BEW|Beira||Moçambique|Beira|L|
+BEY|Beirute||Líbano|Beirut Rafic Hariri|L|Beirut
+BFN|Bloemfontein||África do Sul|Bram Fischer|L|
+BFS|Belfast||Reino Unido|Belfast|L|
+BGF|Bangui||República Centro-Africana|Bangui M'Poko|L|
+BGI|Bridgetown||Barbados|Grantley Adams|L|
+BGO|Bergen||Noruega|Bergen Airport, Flesland|L|
+BGW|Bagdá||Iraque|Baghdad International Airport / New Al Muthana Air Base|L|Baghdad
+BGY|Orio al Serio (BG)||Itália|Il Caravaggio|L|
+BHK|Bukhara||Uzbequistão|Bukhara|L|
+BHM|Birmingham|AL|Estados Unidos|Birmingham-Shuttlesworth|L|
+BHO|Bhopal||Índia|Raja Bhoj|L|
+BHX|Birmingham, West Midlands||Reino Unido|Birmingham|L|
+BIA|Bastia||França|Bastia-Poretta International airport|L|
+BIO|Bilbao||Espanha|Bilbao|L|
+BJA|Béjaïa||Argélia|Soummam–Abane Ramdane|L|
+BJL|Banjul (Yundum)||Gâmbia|Banjul|L|
+BJM|Bujumbura||Burundi|Bujumbura Melchior Ndadaye|L|
+BJV|Bodrum||Turquia|Milas Bodrum|L|
+BJX|Silao|GUA|México|Guanajuato|L|
+BKI|Kota Kinabalu||Malásia|Kota Kinabalu|L|
+BKK|Bangkok||Tailândia|Suvarnabhumi|L|
+BKO|Bamako||Mali|Modibo Keita|L|
+BLA|Barcelona||Venezuela|General José Antonio Anzoategui|L|
+BLJ|Batna||Argélia|Batna Mostefa Ben Boulaid|L|
+BLL|Billund||Dinamarca|Billund|L|
+BLQ|Bologna||Itália|Bologna Guglielmo Marconi|L|
+BLR|Bengaluru||Índia|Kempegowda International Airport Bengaluru|L|
+BLZ|Blantyre||Malaui|Chileka|L|
+BME|Broome|WA|Austrália|Broome|L|
+BNA|Nashville|TN|Estados Unidos|Nashville|L|
+BND|Bandar Abbas||Irã|Bandar Abbas|L|
+BNE|Brisbane|QLD|Austrália|Brisbane|L|
+BNX|Mahovljani||Bósnia e Herzegovina|Banja Luka|L|
+BOD|Bordeaux||França|Bordeaux–Mérignac|L|
+BOG|Bogotá||Colômbia|El Dorado|L|Bogota
+BOI|Boise|ID|Estados Unidos|Boise Air Terminal/Gowen Field|L|
+BOJ|Burgas||Bulgária|Burgas|L|
+BOM|Mumbai||Índia|Chhatrapati Shivaji Maharaj|L|
+BON|Kralendijk||Países Baixos Caribenhos|Flamingo|L|
+BOO|Bodø||Noruega|Bodø|L|
+BOS|Boston|MA|Estados Unidos|Boston Logan|L|
+BOY|Bobo Dioulasso||Burquina Faso|Bobo Dioulasso|L|
+BPN|Balikpapan||Indonésia|Sultan Aji Muhammad Sulaiman Sepinggan|L|
+BPS|Porto Seguro|BA|Brasil|Porto Seguro|L|
+BQT|Brest||Bielorrússia|Brest|L|
+BRC|San Carlos de Bariloche||Argentina|Teniente Luis Candelaria|L|
+BRE|Bremen||Alemanha|Bremen|L|
+BRI|Bari||Itália|Bari Karol Wojtyła|L|
+BRM|Barquisimeto||Venezuela|Jacinto Lara|L|
+BRS|Bristol||Reino Unido|Bristol|L|
+BRU|Zaventem||Bélgica|Brussels|L|
+BSA|Bosaso||Somália|Bender Qassim|L|
+BSB|Brasília|DF|Brasil|Presidente Juscelino Kubitschek|L|
+BSG|Bata||Guiné Equatorial|Bata|L|
+BSK|Biskra||Argélia|Biskra - Mohamed Khider|L|
+BSL|Bâle / Mulhouse||França|EuroAirport Basel–Mulhouse–Freiburg|L|
+BSR|Basra||Iraque|Basra|L|
+BSZ|Bishkek||Quirguistão|Manas|L|
+BTH|Batam||Indonésia|Hang Nadim|L|
+BTJ|Banda Aceh||Indonésia|Sultan Iskandar Muda|L|
+BTS|Bratislava||Eslováquia|M. R. Štefánik|L|
+BUD|Budapeste||Hungria|Budapest Liszt Ferenc|L|Budapest
+BUF|Buffalo|NY|Estados Unidos|Buffalo Niagara|L|
+BUQ|Bulawayo||Zimbábue|Joshua Mqabuko Nkomo|L|
+BUR|Burbank|CA|Estados Unidos|Hollywood Burbank/Bob Hope|L|
+BUS|Batumi||Geórgia|Alexander Kartveli Batumi|L|
+BVA|Beauvais||França|Beauvais-Tillé airport|L|
+BVB|Boa Vista|RR|Brasil|Atlas Brasil Cantanhede|L|
+BVC|Rabil||Cabo Verde|Aristides Pereira|L|
+BWA|Siddharthanagar (Bhairahawa)||Nepal|Gautam Buddha|L|
+BWI|Baltimore|MD|Estados Unidos|Baltimore/Washington International Thurgood Marshall|L|
+BWN|Bandar Seri Begawan||Brunei|Brunei|L|
+BXY|Baikonur||Cazaquistão|Baikonur Krayniy|L|
+BZE|Belize City||Belize|Philip S. W. Goldson|L|
+BZV|Brazzaville||República do Congo|Maya-Maya|L|
+CAG|Cagliari||Itália|Cagliari Elmas|L|
+CAI|Cairo||Egito|Cairo|L|
+CAN|Guangzhou (Huadu)||China|Guangzhou Baiyun|L|
+CAP|Cap Haitien||Haiti|Cap Haitien|L|
+CAY|Matoury||Guiana Francesa|Cayenne – Félix Eboué|L|
+CBB|Cochabamba||Bolívia|Jorge Wilsterman|L|
+CCJ|Calicut||Índia|Calicut|L|
+CCK|West Island||Ilhas Cocos (Keeling)|Cocos (Keeling) Islands|L|
+CCP|Concepcion||Chile|Carriel Sur|L|
+CCS|Maiquetía||Venezuela|Maiquetía Simón Bolívar|L|
+CCU|Kolkata||Índia|Netaji Subhash Chandra Bose|L|
+CDG|Paris (Roissy-en-France, Val-d'Oise)||França|Charles de Gaulle|L|
+CEB|Cebu City/Lapu-Lapu City||Filipinas|Mactan Cebu|L|
+CEI|Chiang Rai||Tailândia|Mae Fah Luang - Chiang Rai|L|
+CEK|Chelyabinsk||Rússia|Kurchatov Chelyabinsk|L|
+CFE|Clermont-Ferrand||França|Clermont-Ferrand Auvergne airport|L|
+CFK|Chlef||Argélia|Chlef Aboubakr Belkaid|L|
+CFU|Kerkyra (Corfu)||Grécia|Corfu Ioannis Kapodistrias|L|
+CGB|Cuiabá|MT|Brasil|Várzea Grande–Marechal Rondon|L|
+CGH|São Paulo|SP|Brasil|Congonhas–Deputado Freitas Nobre|L|
+CGK|Jacarta||Indonésia|Soekarno-Hatta|L|Jakarta
+CGN|Köln (Cologne)||Alemanha|Cologne Bonn|L|
+CGO|Zhengzhou||China|Zhengzhou Xinzheng|L|
+CGP|Chattogram (Chittagong)||Bangladesh|Shah Amanat|L|
+CGQ|Changchun||China|Changchun Longjia|L|
+CGY|Laguindingan||Filipinas|Laguindingan|L|
+CHC|Christchurch||Nova Zelândia|Christchurch|L|
+CHQ|Souda||Grécia|Chania|L|
+CHS|Charleston|SC|Estados Unidos|Charleston|L|
+CIA|Roma||Itália|Ciampino–G. B. Pastine|L|Rome
+CIT|Shymkent||Cazaquistão|Shymkent|L|
+CIX|Chiclayo||Peru|Capitán FAP José A. Quiñones González|L|
+CJB|Coimbatore||Índia|Coimbatore|L|
+CJJ|Cheongju||Coreia do Sul|Cheongju|L|
+CJS|Ciudad Juárez|CHH|México|Abraham González|L|
+CJU|Jeju City||Coreia do Sul|Jeju|L|
+CKG|Chongqing||China|Chongqing Jiangbei|L|
+CKY|Conakry||Guiné|Ahmed Sékou Touré|L|
+CLE|Cleveland|OH|Estados Unidos|Cleveland Hopkins|L|
+CLJ|Cluj-Napoca||Romênia|Avram Iancu Cluj|L|
+CLO|Cali||Colômbia|Alfonso Bonilla Aragon|L|
+CLT|Charlotte|NC|Estados Unidos|Charlotte Douglas|L|
+CMB|Colombo||Sri Lanka|Bandaranaike International Colombo|L|
+CMH|Columbus|OH|Estados Unidos|John Glenn Columbus|L|
+CMN|Casablanca||Marrocos|Mohammed V|L|
+CMW|Camaguey||Cuba|Ignacio Agramonte|L|
+CND|Constanța||Romênia|Mihail Kogălniceanu|L|
+CNF|Belo Horizonte|MG|Brasil|Tancredo Neves|L|Confins
+CNN|Kannur||Índia|Kannur|L|
+CNS|Cairns|QLD|Austrália|Cairns|L|
+CNX|Chiang Mai||Tailândia|Chiang Mai|L|
+COK|Kochi||Índia|Cochin|L|
+COO|Cotonou||Benin|Cotonou Cadjehoun|L|
+COR|Cordoba||Argentina|Ingeniero Aeronáutico Ambrosio L.V. Taravella|L|
+COS|Colorado Springs|CO|Estados Unidos|Colorado Springs|L|
+COV|Tarsus||Turquia|Çukurova|L|
+CPH|Copenhague||Dinamarca|Copenhagen Kastrup|L|Copenhagen
+CPT|Cidade do Cabo||África do Sul|Cape Town|L|Cape Town
+CRA|Craiova||Romênia|Craiova|L|
+CRD|Comodoro Rivadavia||Argentina|General Enrique Mosconi|L|
+CRK|Mabalacat||Filipinas|Clark International Airport / Clark Air Base|L|
+CRL|Charleroi||Bélgica|Brussels South Charleroi|L|
+CRZ|Türkmenabat||Turcomenistão|Türkmenabat|L|
+CSX|Changsha (Changsha)||China|Changsha Huanghua|L|
+CTA|Catania||Itália|Catania-Fontanarossa|L|
+CTG|Cartagena||Colômbia|Rafael Nuñez|L|
+CTS|Sapporo||Japão|New Chitose|L|
+CTU|Chengdu (Shuangliu)||China|Chengdu Shuangliu|L|
+CUL|Culiacán|SIN|México|Bachigualato Federal|L|
+CUN|Cancún|ROO|México|Cancún|L|
+CUR|Willemstad||Curaçao|Hato|L|
+CUU|Chihuahua|CHH|México|General Roberto Fierro Villalobos|L|
+CUZ|Cusco||Peru|Alejandro Velasco Astete|L|
+CVG|Cincinnati / Covington|KY|Estados Unidos|Cincinnati Northern Kentucky|L|
+CWB|Curitiba|PR|Brasil|Curitiba-Afonso Pena|L|
+CWL|Cardiff||Reino Unido|Cardiff|L|
+CXI|Kiritimati||Quiribati|Cassidy|L|
+CXR|Nha Trang/nha Trang aiurportCam Ranh||Vietnã|Cam Ranh International Airport / Cam Ranh Air Base|L|
+CZL|Constantine||Argélia|Mohamed Boudiaf|L|
+CZM|Cozumel|ROO|México|Cozumel|L|
+DAC|Dhaka||Bangladesh|Hazrat Shahjalal|L|
+DAD|Da Nang||Vietnã|Da Nang|L|
+DAL|Dallas|TX|Estados Unidos|Dallas Love Field|L|
+DAM|Damascus||Síria|Damascus|L|
+DAR|Dar es Salaam||Tanzânia|Julius Nyerere|L|
+DAT|Datong||China|Datong Yungang|L|
+DBB|El Alamein||Egito|El Alamein|L|
+DBV|Dubrovnik||Croácia|Dubrovnik Ruđer Bošković|L|
+DCA|Washington|DC|Estados Unidos|Ronald Reagan Washington|L|
+DEB|Debrecen||Hungria|Debrecen|L|
+DEL|Nova Délhi||Índia|Indira Gandhi|L|New Delhi
+DEN|Denver|CO|Estados Unidos|Denver|L|
+DFW|Dallas-Fort Worth|TX|Estados Unidos|Dallas Fort Worth|L|
+DIL|Dili||Timor-Leste|Presidente Nicolau Lobato|L|
+DIR|Dire Dawa||Etiópia|Aba Tenna Dejazmach Yilma|L|
+DJE|Mellita||Tunísia|Djerba Zarzis|L|
+DJG|Djanet||Argélia|Tiska Djanet|L|
+DJJ|Sentani||Indonésia|Dortheys Hiyo Eluay|L|
+DJT|West Palm Beach|FL|Estados Unidos|President Donald J. Trump|L|
+DLA|Douala||Camarões|Douala|L|
+DLC|Dalian (Ganjingzi)||China|Dalian Zhoushuizi|L|
+DLM|Dalaman||Turquia|Dalaman|L|
+DMB|Taraz||Cazaquistão|Taraz|L|
+DME|Moscou||Rússia|Domodedovo|L|Moscow
+DMK|Bangkok||Tailândia|Don Mueang|L|
+DMM|Ad Dammam||Arábia Saudita|King Fahd|L|
+DNH|Dunhuang||China|Dunhuang Mogao|L|
+DOH|Doha||Catar|Hamad|L|
+DPS|Kuta, Badung||Indonésia|Denpasar I Gusti Ngurah Rai|L|
+DQM|Duqm||Omã|Duqm|L|
+DRP|Legazpi||Filipinas|Bicol|L|
+DRS|Dresden||Alemanha|Dresden|L|
+DRW|Darwin|NT|Austrália|Darwin International Airport / RAAF Darwin|L|
+DSM|Des Moines|IA|Estados Unidos|Des Moines|L|
+DSN|Ordos||China|Ordos Ejin Horo|L|
+DSS|Dakar||Senegal|Blaise Diagne|L|
+DSY|Ta Noun||Camboja|Dara Sakor|L|
+DTM|Dortmund||Alemanha|Dortmund|L|
+DTW|Detroit|MI|Estados Unidos|Detroit Metropolitan Wayne County|L|
+DUB|Dublin||Irlanda|Dublin|L|
+DUR|Durban||África do Sul|King Shaka|L|
+DUS|Düsseldorf||Alemanha|Düsseldorf|L|
+DVO|Davao||Filipinas|Francisco Bangoy|L|
+DWC|Dubai(Jebel Ali)||Emirados Árabes Unidos|Al Maktoum|L|
+DXB|Dubai||Emirados Árabes Unidos|Dubai|L|
+DXN|Gautam Buddha Nagar||Índia|Noida|L|
+DYG|Zhangjiajie (Yongding)||China|Zhangjiajie Hehua|L|
+DYU|Dushanbe||Tadjiquistão|Dushanbe|L|
+DZA|Dzaoudzi||Mayotte|Dzaoudzi Pamandzi|L|
+DZN|Zhezkazgan||Cazaquistão|Zhezkazgan|L|
+EBB|Entebbe||Uganda|Entebbe|L|
+EBL|Arbil||Iraque|Erbil|L|
+ECN|Tymbou (Kirklar)||Chipre|Ercan|L|
+EDI|Ingliston, Edinburgh||Reino Unido|Edinburgh|L|
+EDL|Eldoret||Quênia|Eldoret|L|
+EDO|Edremit||Turquia|Balıkesir Koca Seyit|L|
+EFL|Kefallinia Island||Grécia|Kefalonia International Airport "Anna Pollatou"|L|
+EHU|Ezhou||China|Ezhou Huahu|L|
+EIN|Eindhoven||Países Baixos|Eindhoven|L|
+EIS|Beef Island||Ilhas Virgens Britânicas|Terrance B. Lettsome|L|
+ELP|El Paso|TX|Estados Unidos|El Paso|L|
+ELQ|Qassim||Arábia Saudita|Prince Naif bin Abdulaziz|L|
+ELS|East London||África do Sul|King Phalo|L|
+EMA|Nottingham, Leicestershire||Reino Unido|East Midlands|L|
+ENO|Encarnación||Paraguai|Teniente Ramon A. Ayub Gonzalez|L|
+ENU|Enegu||Nigéria|Akanu Ibiam|L|
+ERF|Erfurt||Alemanha|Erfurt-Weimar|L|
+ESB|Ankara||Turquia|Esenboğa|L|
+ESM|Tachina||Equador|Carlos Concha Torres|L|
+ETM|Eilat||Israel|Ramon|L|
+EUN|El Aaiún||Saara Ocidental|Laayoune Hassan I|L|
+EVE|Evenes||Noruega|Harstad/Narvik|L|
+EVN|Yerevan||Armênia|Zvartnots|L|
+EWR|Newark|NJ|Estados Unidos|Newark Liberty|L|Nova York
+EZE|Buenos Aires (Ezeiza)||Argentina|Ezeiza International Airport - Ministro Pistarini|L|
+FAE|Vágar||Ilhas Faroé|Vágar|L|
+FAO|Faro||Portugal|Faro - Gago Coutinho|L|
+FAT|Fresno|CA|Estados Unidos|Fresno Yosemite|L|
+FBM|Lubumbashi||Congo - Kinshasa|Lubumbashi|L|
+FCO|Roma||Itália|Rome–Fiumicino Leonardo da Vinci|L|Rome
+FDF|Fort-de-France||Martinica|Martinique Aimé Césaire|L|
+FDH|Friedrichshafen||Alemanha|Bodensee Airport Friedrichshafen|L|
+FEZ|Saïss||Marrocos|Fes Saïss|L|
+FIH|Kinshasa||Congo - Kinshasa|Ndjili|L|
+FJR|Fujairah||Emirados Árabes Unidos|Fujairah|L|
+FKB|Rheinmünster||Alemanha|Karlsruhe Baden-Baden|L|
+FKI|Kisangani||Congo - Kinshasa|Bangoka|L|
+FLL|Fort Lauderdale|FL|Estados Unidos|Fort Lauderdale Hollywood|L|
+FLN|Florianópolis|SC|Brasil|Hercílio Luz|L|
+FLR|Firenze (FI)||Itália|Florence Airport, Peretola|L|
+FMM|Memmingen||Alemanha|Memmingen Allgau|L|
+FMO|Greven||Alemanha|Münster Osnabrück|L|
+FNA|Freetown (Lungi-Town)||Serra Leoa|Lungi|L|
+FNC|Funchal||Portugal|Cristiano Ronaldo|L|
+FNJ|Pyongyang||Coreia do Norte|Pyongyang Sunan|L|
+FOC|Fuzhou (Changle)||China|Fuzhou Changle|L|
+FOR|Fortaleza|CE|Brasil|Pinto Martins|L|
+FPO|Freeport||Bahamas|Grand Bahama|L|
+FRA|Frankfurt||Alemanha|Frankfurt Main|L|Frankfurt am Main
+FRW|Francistown||Botsuana|Phillip Gaonwe Matante|L|
+FSC|Figari||França|Figari Sud-Corse|L|
+FSZ|Makinohara / Shimada||Japão|Mount Fuji Shizuoka|L|
+FUE|El Matorral||Espanha|Fuerteventura|L|
+FUK|Fukuoka||Japão|Fukuoka|L|
+GAN|Gan||Maldivas|Gan|L|
+GAU|Guwahati||Índia|Lokpriya Gopinath Bordoloi|L|
+GBE|Gaborone||Botsuana|Sir Seretse Khama|L|
+GCM|George Town||Ilhas Cayman|Owen Roberts|L|
+GDL|Guadalajara|JAL|México|Guadalajara|L|
+GDN|Gdańsk||Polônia|Gdańsk Lech Wałęsa|L|
+GEG|Spokane|WA|Estados Unidos|Spokane|L|
+GEO|Georgetown||Guiana|Cheddi Jagan|L|
+GES|General Santos||Filipinas|General Santos|L|
+GHV|Brașov (Ghimbav)||Romênia|Brașov-Ghimbav|L|
+GIB|Gibraltar||Gibraltar|Gibraltar|L|
+GIG|Rio de Janeiro|RJ|Brasil|Rio de Janeiro Galeão – Tom Jobim|L|Galeão
+GJL|Tahir||Argélia|Jijel Ferhat Abbas|L|
+GLA|Glasgow||Reino Unido|Glasgow|L|
+GMP|Seul||Coreia do Sul|Seoul Gimpo|L|Seoul
+GND|Saint George's||Granada|Maurice Bishop|L|
+GNJ|Ganja||Azerbaijão|Ganja|L|
+GNY|Şanlıurfa||Turquia|Şanlıurfa GAP|L|
+GOA|Genova (GE)||Itália|Genoa Cristoforo Colombo|L|
+GOH|Nuuk||Groenlândia|Nuuk|L|
+GOI|Vasco da Gama||Índia|Goa Dabolim|L|
+GOJ|Nizhny Novgorod||Rússia|Nizhny Novgorod / Strigino|L|
+GOM|Goma||Congo - Kinshasa|Goma|L|
+GOT|Göteborg||Suécia|Göteborg Landvetter|L|
+GOU|Garoua||Camarões|Garoua|L|
+GOX|Mopa||Índia|Manohar|L|
+GRJ|George||África do Sul|George|L|
+GRO|Girona||Espanha|Girona-Costa Brava|L|
+GRQ|Groningen||Países Baixos|Groningen Airport Eelde|L|
+GRR|Grand Rapids|MI|Estados Unidos|Gerald R. Ford|L|
+GRU|São Paulo|SP|Brasil|São Paulo/Guarulhos–Governor André Franco Montoro|L|
+GRV|Grozny||Rússia|Akhmat Kadyrov Grozny|L|
+GRZ|Feldkirchen bei Graz||Áustria|Graz|L|
+GSM|Qeshm(Dayrestan)||Irã|Qeshm|L|
+GSO|Greensboro|NC|Estados Unidos|Piedmont Triad|L|
+GSV|Saratov||Rússia|Gagarin|L|
+GUA|Guatemala City||Guatemala|La Aurora|L|
+GUM|Hagåtña||Guam|Antonio B. Won Pat|L|
+GUW|Atyrau||Cazaquistão|Atyrau|L|
+GVA|Genebra||Suíça|Geneva|L|Geneva
+GWD|Gurandani||Paquistão|New Gwadar|L|
+GXF|Seiyun||Iêmen|Seiyun Hadhramaut|L|
+GYD|Baku||Azerbaijão|Heydar Aliyev|L|
+GYE|Guayaquil||Equador|José Joaquín de Olmedo|L|
+GYN|Goiânia|GO|Brasil|Santa Genoveva|L|
+GZT|Gaziantep||Turquia|Gaziantep Oğuzeli|L|
+HAJ|Hannover||Alemanha|Hannover|L|
+HAK|Haikou (Meilan)||China|Haikou Meilan|L|
+HAM|Hamburgo||Alemanha|Hamburg Helmut Schmidt|L|Hamburg
+HAN|Hanoi (Soc Son)||Vietnã|Noi Bai|L|
+HAQ|Haa Dhaalu Atoll||Maldivas|Hanimaadhoo|L|
+HAS|Hail||Arábia Saudita|Hail|L|
+HAV|Havana||Cuba|José Martí|L|
+HBA|Hobart (Cambridge)|TAS|Austrália|Hobart|L|
+HBE|Alexandria||Egito|Alexandria|L|
+HDY|Hat Yai||Tailândia|Hat Yai|L|
+HEA|Guzara||Afeganistão|Herat - Khwaja Abdullah Ansari|L|
+HEL|Helsinki (Vantaa)||Finlândia|Helsinki Vantaa|L|
+HER|Heraklion||Grécia|Heraklion International Nikos Kazantzakis|L|
+HET|Hohhot||China|Hohhot Shengle|L|
+HFE|Hefei||China|Hefei Xinqiao|L|
+HGA|Hargeisa||Somália|Egal|L|
+HGH|Hangzhou||China|Hangzhou Xiaoshan|L|
+HHN|Frankfurt am Main (Lautzenhausen)||Alemanha|Frankfurt-Hahn|L|
+HIA|Huai'an||China|Huai'an Lianshui|L|
+HIJ|Hiroshima||Japão|Hiroshima|L|
+HIR|Honiara||Ilhas Salomão|Honiara|L|
+HKD|Hakodate||Japão|Hakodate|L|
+HKG|Hong Kong||Hong Kong, RAE da China|Hong Kong|L|
+HKT|Phuket||Tailândia|Phuket|L|
+HLA|Joanesburgo||África do Sul|Lanseria|L|Johannesburg
+HLD|Hailar||China|Hulunbuir Hailar|L|
+HLP|Jacarta||Indonésia|Halim Perdanakusuma|L|Jakarta
+HMB|Suhaj||Egito|Suhaj|L|
+HMO|Hermosillo|SON|México|General Ignacio L. Pesqueira|L|
+HND|Tóquio||Japão|Tokyo Haneda|L|Tokyo
+HNL|Honolulu, Oahu|HI|Estados Unidos|Daniel K. Inouye|L|
+HOF|Hofuf||Arábia Saudita|Al-Ahsa|L|
+HOG|Holguin||Cuba|Frank Pais|L|
+HOU|Houston|TX|Estados Unidos|William P. Hobby|L|
+HPH|Haiphong (Hai An)||Vietnã|Cat Bi|L|
+HRB|Harbin||China|Harbin Taiping|L|
+HRE|Harare||Zimbábue|Robert Gabriel Mugabe|L|
+HRG|Hurghada||Egito|Hurghada|L|
+HSA|Turkıstan||Cazaquistão|Hazrat Sultan|L|
+HSG|Saga||Japão|Kyushu Saga|L|
+HSN|Zhoushan||China|Zhoushan Putuoshan|L|
+HSR|Rajkot||Índia|Rajkot|L|
+HSS|Hisar||Índia|Maharaja Agrasen|L|
+HTA|Chita||Rússia|Chita-Kadala|L|
+HUI|Huế||Vietnã|Phu Bai|L|
+HUN|Hualien City||Taiwan|Hualien Chiashan|L|
+HUX|Huatulco|OAX|México|Bahías de Huatulco|L|
+HWR|Halwara||Índia|Halwara|L|
+HYD|Hyderabad||Índia|Rajiv Gandhi|L|
+IAD|Dulles|VA|Estados Unidos|Washington Dulles|L|
+IAH|Houston|TX|Estados Unidos|George Bush Intercontinental|L|
+IAR|Tunoshna||Rússia|Golden Ring Yaroslavl|L|
+IAS|Iaşi||Romênia|Iaşi|L|
+IBR|Omitama||Japão|Ibaraki|L|
+IBZ|Ibiza (Eivissa)||Espanha|Ibiza|L|
+ICN|Seul||Coreia do Sul|Incheon|L|Seoul
+IDR|Indore||Índia|Devi Ahilya Bai Holkar|L|
+IFN|Isfahan||Irã|Isfahan Shahid Beheshti|L|
+IGU|Foz do Iguaçu|PR|Brasil|Cataratas|L|
+IKA|Teerã||Irã|Imam Khomeini|L|Tehran
+IKT|Irkutsk||Rússia|Irkutsk|L|
+IKU|Tamchy||Quirguistão|Issyk-Kul|L|
+ILO|Cabatuan||Filipinas|Iloilo|L|
+ILR|Ilorin/Ogbomosho||Nigéria|General Tunde Idiagbon|L|
+IMF|Imphal||Índia|Bir Tikendrajit|L|
+INC|Yinchuan||China|Yinchuan Hedong|L|
+IND|Indianapolis|IN|Estados Unidos|Indianapolis|L|
+INI|Niš||Sérvia|Niš Constantine the Great|L|
+INN|Innsbruck||Áustria|Innsbruck|L|
+IOM|Castletown, Rushen||Ilha de Man|Isle of Man|L|
+IPC|Isla De Pascua||Chile|Mataveri|L|
+IPH|Ipoh||Malásia|Sultan Azlan Shah|L|
+IQQ|Iquique||Chile|Diego Aracena|L|
+IQT|Iquitos||Peru|Coronel FAP Francisco Secada Vignetta|L|
+ISB|Attock||Paquistão|Islamabad|L|
+ISK|Nashik||Índia|Nashik|L|
+IST|Istambul||Turquia|İstanbul|L|Istanbul
+ITM|Osaka||Japão|Osaka Itami|L|
+IVL|Ivalo||Finlândia|Ivalo|L|
+IXB|Siliguri||Índia|Bagdogra|L|
+IXC|Chandigarh||Índia|Shaheed Bhagat Singh|L|
+IXE|Mangaluru||Índia|Mangaluru|L|
+IXZ|Port Blair||Índia|Veer Savarkar International Airport / INS Utkrosh|L|
+JAF|Jaffna||Sri Lanka|Jaffna|L|
+JAI|Jaipur||Índia|Jaipur|L|
+JAV|Ilulissat||Groenlândia|Ilulissat|L|
+JAX|Jacksonville|FL|Estados Unidos|Jacksonville|L|
+JCL|České Budějovice||Tchéquia|České Budějovice South Bohemian|L|
+JED|Jeddah||Arábia Saudita|King Abdulaziz|L|
+JFK|Nova York|NY|Estados Unidos|John F. Kennedy|L|New York
+JGN|Jiayuguan||China|Jiayuguan|L|
+JHB|Johor Bahru||Malásia|Senai|L|
+JHG|Jinghong (Gasa)||China|Xishuangbanna Gasa|L|
+JIB|Djibouti City||Djibuti|Djibouti-Ambouli|L|
+JIJ|Jijiga||Etiópia|Gerad Wilwal|L|
+JJN|Quanzhou||China|Quanzhou Jinjiang|L|
+JNB|Joanesburgo||África do Sul|O.R. Tambo|L|Johannesburg
+JPA|João Pessoa|PB|Brasil|Presidente Castro Pinto|L|
+JRO|Arusha||Tanzânia|Kilimanjaro|L|
+JTR|Santorini Island||Grécia|Santorini|L|
+JUB|Juba||Sudão do Sul|Juba|L|
+JUJ|San Salvador de Jujuy||Argentina|Gobernador Horacio Guzman|L|
+JUL|Juliaca||Peru|Inca Manco Capac|L|
+KAD|Kaduna||Nigéria|Kaduna|L|
+KAN|Kano||Nigéria|Mallam Aminu Kano|L|
+KBL|Kabul||Afeganistão|Kabul|L|
+KBV|Krabi||Tailândia|Krabi|L|
+KCH|Kuching||Malásia|Kuching|L|
+KCZ|Nankoku||Japão|Kochi Ryoma|L|
+KDH|Kandahar||Afeganistão|Ahmad Shah Baba|L|
+KDU|Skardu||Paquistão|Skardu|L|
+KEF|Reykjavík||Islândia|Keflavik|L|
+KEJ|Kemerovo||Rússia|Alexei Leonov Kemerovo|L|
+KER|Kerman||Irã|Ayatollah Hashemi Rafsanjani|L|
+KGD|Kaliningrad||Rússia|Khrabrovo|L|
+KGF|Karaganda||Cazaquistão|Sary-Arka|L|
+KGL|Kigali||Ruanda|Kigali|L|
+KGS|Kos Island||Grécia|Kos International Airport "Ippokratis"|L|
+KHG|Kashgar||China|Kashgar Laining|L|
+KHH|Kaohsiung (Xiaogang)||Taiwan|Kaohsiung|L|
+KHI|Karachi||Paquistão|Jinnah|L|
+KHN|Nanchang||China|Nanchang Changbei|L|
+KIH|Kish Island||Irã|Kish|L|
+KIJ|Niigata||Japão|Niigata|L|
+KIK|Kirkuk||Iraque|Kirkuk|L|
+KIM|Kimberley||África do Sul|Kimberley|L|
+KIN|Kingston||Jamaica|Norman Manley|L|
+KIS|Kisumu||Quênia|Kisumu|L|
+KIX|Osaka||Japão|Kansai|L|
+KJA|Krasnoyarsk||Rússia|Krasnoyarsk|L|
+KKJ|Kitakyushu||Japão|Kitakyushu|L|
+KLO|Kalibo||Filipinas|Kalibo|L|
+KLU|Klagenfurt am Wörthersee||Áustria|Klagenfurt|L|
+KMG|Kunming||China|Kunming Changshui|L|
+KMI|Miyazaki||Japão|Miyazaki|L|
+KMJ|Kumamoto||Japão|Kumamoto|L|
+KMQ|Kanazawa||Japão|Komatsu Airport / JASDF Komatsu Air Base|L|
+KMS|Kumasi||Gana|Prempeh I|L|
+KNO|Beringin||Indonésia|Kualanamu|L|
+KOA|Kailua-Kona|HI|Estados Unidos|Ellison Onizuka Kona International Airport at Keāhole|L|
+KOJ|Kagoshima||Japão|Kagoshima|L|
+KOS|Preah Sihanouk||Camboja|Sihanouk|L|
+KOV|Kokshetau||Cazaquistão|Kokshetau|L|
+KQT|Bokhtar||Tadjiquistão|Bokhtar|L|
+KRK|Balice||Polônia|Kraków John Paul II|L|
+KRN|Kiruna||Suécia|Kiruna|L|
+KRR|Krasnodar||Rússia|Krasnodar Pashkovsky|L|
+KRS|Kristiansand(Kjevik)||Noruega|Kristiansand|L|
+KRT|Khartoum||Sudão|Khartoum|L|
+KSA|Okat||Micronésia|Kosrae|L|
+KSF|Calden||Alemanha|Kassel|L|
+KSN|Kostanay||Cazaquistão|Kostanay|L|
+KTI|Phnom Penh (Boeng Khyang)||Camboja|Techo|L|
+KTM|Kathmandu||Nepal|Tribhuvan|L|
+KTT|Kittilä||Finlândia|Kittilä|L|
+KTW|Katowice||Polônia|Katowice Wojciech Korfanty|L|
+KUF|Samara||Rússia|Kurumoch|L|
+KUL|Sepang||Malásia|Kuala Lumpur|L|
+KUN|Kaunas||Lituânia|Kaunas|L|
+KUO|Kuopio / Siilinjärvi||Finlândia|Kuopio|L|
+KUT|Kopitnari||Geórgia|David the Builder Kutaisi|L|
+KVA|Kavala||Grécia|Kavala Alexander the Great|L|
+KWE|Guiyang (Nanming)||China|Guiyang Longdongbao|L|
+KWI|Kuwait City||Kuwait|Kuwait|L|
+KWL|Guilin (Lingui)||China|Guilin Liangjiang|L|
+KYA|Konya||Turquia|Konya|L|
+KZN|Kazan||Rússia|Kazan|L|
+KZO|Kyzylorda||Cazaquistão|Korkyt Ata|L|
+LAE|Lae||Papua-Nova Guiné|Nadzab Tomodachi|L|
+LAO|Laoag City||Filipinas|Laoag|L|
+LAQ|Al Albraq||Líbia|Al Abraq|L|
+LAS|Las Vegas|NV|Estados Unidos|Harry Reid|L|
+LAX|Los Angeles|CA|Estados Unidos|Los Angeles|L|
+LBA|Leeds, West Yorkshire||Reino Unido|Leeds Bradford|L|
+LBD|Khujand||Tadjiquistão|Khujand|L|
+LBV|Libreville||Gabão|Libreville Leon M'ba|L|
+LCA|Larnaca||Chipre|Larnaca|L|
+LCJ|Łódź||Polônia|Łódź Władysław Reymont|L|
+LED|St. Petersburg||Rússia|Pulkovo|L|
+LEJ|Schkeuditz||Alemanha|Leipzig/Halle|L|
+LFW|Lomé||Togo|Lomé–Tokoin|L|
+LGA|Nova York|NY|Estados Unidos|LaGuardia|L|New York
+LGB|Long Beach|CA|Estados Unidos|Long Beach|L|
+LGK|Langkawi||Malásia|Langkawi|L|
+LGW|Londres||Reino Unido|London Gatwick|L|London
+LHE|Lahore||Paquistão|Allama Iqbal|L|
+LHR|Londres||Reino Unido|London Heathrow|L|London
+LHW|Lanzhou (Yongdeng)||China|Lanzhou Zhongchuan|L|
+LIH|Lihue, Kauai|HI|Estados Unidos|Lihue|L|
+LIL|Lesquin||França|Lille|L|
+LIM|Lima||Peru|Jorge Chávez|L|
+LIN|Segrate (MI)||Itália|Milano Linate|L|
+LIR|Liberia||Costa Rica|Daniel Oduber Quirós|L|
+LIS|Lisboa||Portugal|Lisbon Humberto Delgado|L|Lisbon
+LJG|Lijiang||China|Lijiang Sanyi|L|
+LJU|Zgornji Brnik||Eslovênia|Ljubljana Jože Pučnik|L|
+LKO|Lucknow||Índia|Chaudhary Charan Singh|L|
+LLA|Luleå||Suécia|Luleå|L|
+LLW|Lumbadzi||Malaui|Kamuzu|L|
+LNZ|Linz||Áustria|Linz-Hörsching|L|
+LOP|Mataram (Pujut, Lombok Tengah)||Indonésia|Lombok|L|
+LOS|Lagos||Nigéria|Murtala Muhammed|L|
+LPA|Gran Canaria Island||Espanha|Gran Canaria|L|
+LPB|La Paz / El Alto||Bolívia|El Alto|L|
+LPI|Linköping||Suécia|Linköping City|L|
+LPL|Liverpool||Reino Unido|Liverpool John Lennon|L|
+LPP|Lappeenranta||Finlândia|Lappeenranta|L|
+LPQ|Luang Phabang||Laos|Luang Phabang|L|
+LRM|La Romana||República Dominicana|Casa De Campo|L|
+LTN|Luton, Luton||Reino Unido|London Luton|L|
+LTO|Loreto|BCS|México|Loreto|L|
+LUN|Lusaka||Zâmbia|Kenneth Kaunda|L|
+LUX|Luxemburgo||Luxemburgo|Luxembourg-Findel|L|Luxembourg
+LUZ|Lublin||Polônia|Lublin|L|
+LVI|Livingstone||Zâmbia|Harry Mwanga Nkumbula|L|
+LWN|Gyumri||Armênia|Shirak|L|
+LXA|Shannan (Gonggar)||China|Lhasa Gonggar|L|
+LXR|Luxor||Egito|Luxor|L|
+LYA|Luoyang (Laocheng)||China|Luoyang Beijiao|L|
+LYG|Lianyungang||China|Lianyungang Huaguoshan|L|
+LYP|Faisalabad||Paquistão|Faisalabad|L|
+LYS|Colombier-Saugnieu, Rhône||França|Lyon Saint-Exupéry|L|
+MAA|Chennai||Índia|Chennai|L|
+MAD|Madri||Espanha|Adolfo Suárez Madrid–Barajas|L|Madrid
+MAH|Mahón (Maó)||Espanha|Menorca|L|
+MAJ|Majuro Atoll||Ilhas Marshall|Marshall Islands|L|
+MAN|Manchester, Greater Manchester||Reino Unido|Manchester|L|
+MAO|Manaus|AM|Brasil|Eduardo Gomes|L|
+MAR|Maracaibo||Venezuela|La Chinita|L|
+MBA|Mombasa||Quênia|Moi|L|
+MBJ|Montego Bay||Jamaica|Sangster|L|
+MCI|Kansas City|MO|Estados Unidos|Kansas City|L|
+MCO|Orlando|FL|Estados Unidos|Orlando|L|
+MCT|Muscat/Seeb||Omã|Muscat|L|
+MCX|Makhachkala||Rússia|Makhachkala Uytash|L|
+MCY|Maroochydore|QLD|Austrália|Sunshine Coast|L|
+MCZ|Maceió|AL|Brasil|Zumbi dos Palmares|L|
+MDC|Manado||Indonésia|Sam Ratulangi|L|
+MDE|Medellín||Colômbia|Jose Maria Córdova|L|
+MDL|Mandalay||Mianmar (Birmânia)|Mandalay|L|
+MDW|Chicago|IL|Estados Unidos|Chicago Midway|L|
+MDZ|Mendoza||Argentina|Governor Francisco Gabrielli|L|
+MED|Medina||Arábia Saudita|Prince Mohammad Bin Abdulaziz|L|
+MEL|Melbourne|VIC|Austrália|Melbourne|L|
+MEM|Memphis|TN|Estados Unidos|Frederick W. Smith|L|
+MEX|Cidade do México|DIF|México|Mexico City Benito Juárez|L|Mexico City
+MFM|Nossa Senhora do Carmo||Macau, RAE da China|Macau|L|
+MFU|Mfuwe||Zâmbia|Mfuwe|L|
+MGA|Managua||Nicarágua|Augusto C. Sandino (Managua)|L|
+MGQ|Mogadishu||Somália|Aden Adde|L|
+MHD|Mashhad||Irã|Mashhad|L|
+MIA|Miami|FL|Estados Unidos|Miami|L|
+MID|Mérida|YUC|México|Manuel Crescencio Rejón|L|
+MIU|Maiduguri||Nigéria|Maiduguri|L|
+MJI|Tripoli||Líbia|Mitiga|L|
+MJN|Mahajanga||Madagascar|Amborovy|L|
+MKE|Milwaukee|WI|Estados Unidos|General Mitchell|L|
+MLA|Valeta||Malta|Malta|L|Valletta
+MLE|Malé||Maldivas|Velana|L|
+MLM|Morelia|MIC|México|General Francisco J. Mujica|L|
+MMK|Murmansk||Rússia|Emperor Nicholas II Murmansk|L|
+MMX|Malmö||Suécia|Malmö Sturup|L|
+MNI|Gerald's Park||Montserrat|John A. Osborne|L|
+MNL|Manila (Pasay)||Filipinas|Ninoy Aquino|L|
+MPL|Montpellier/Méditerranée||França|Montpellier-Méditerranée|L|
+MPM|Maputo||Moçambique|Maputo|L|
+MQF|Magnitogorsk||Rússia|Magnitogorsk|L|
+MQP|Mbombela||África do Sul|Kruger Mpumalanga|L|
+MRS|Marignane, Bouches-du-Rhône||França|Marseille Provence|L|
+MRU|Plaine Magnien||Maurício|Sir Seewoosagur Ramgoolam|L|
+MRV|Mineralnyye Vody||Rússia|Mineralnye Vody|L|
+MSP|Minneapolis|MN|Estados Unidos|Minneapolis–Saint Paul International Airport / Wold–Chamberlain Field|L|
+MSQ|Minsk||Bielorrússia|Minsk|L|
+MST|Maastricht||Países Baixos|Maastricht Aachen|L|
+MSU|Maseru(Mazenod)||Lesoto|Moshoeshoe I|L|
+MSY|Nova Orleans|LA|Estados Unidos|Louis Armstrong New Orleans|L|New Orleans
+MTY|Monterrey|NLE|México|Monterrey|L|
+MUB|Maun||Botsuana|Maun|L|
+MUC|Munique||Alemanha|Munich|L|Munich
+MUH|Marsa Matruh||Egito|Mersa Matruh|L|
+MUX|Multan||Paquistão|Multan|L|
+MVD|Ciudad de la Costa||Uruguai|Carrasco General Cesáreo L. Berisso|L|
+MWX|Muan (Piseo-ri)||Coreia do Sul|Muan|L|
+MWZ|Mwanza||Tanzânia|Mwanza|L|
+MXP|Ferno (VA)||Itália|Milan Malpensa|L|
+MYJ|Matsuyama||Japão|Matsuyama|L|
+MYR|Myrtle Beach|SC|Estados Unidos|Myrtle Beach|L|
+MZG|Huxi||Taiwan|Penghu Magong|L|
+MZR|Mazar-i-Sharif||Afeganistão|Mazar-i-Sharif|L|
+MZT|Mazatlàn|SIN|México|General Rafael Buelna|L|
+NAG|Nagpur||Índia|Dr. Babasaheb Ambedkar|L|
+NAJ|Nakhchivan||Azerbaijão|Nakhchivan|L|
+NAN|Nadi||Fiji|Nadi|L|
+NAP|Napoli||Itália|Naples|L|
+NAS|Nassau||Bahamas|Lynden Pindling|L|
+NAT|Natal|RN|Brasil|Rio Grande do Norte/São Gonçalo do Amarante–Governador Aluízio Alves|L|
+NAV|Nevşehir||Turquia|Nevşehir Kapadokya|L|
+NBJ|Luanda (Ícolo e Bengo)||Angola|Dr. Antonio Agostinho Neto|L|
+NBO|Nairóbi||Quênia|Jomo Kenyatta|L|Nairobi
+NCE|Nice, Alpes-Maritimes||França|Nice-Côte d'Azur|L|
+NCL|Newcastle upon Tyne, Tyne and Wear||Reino Unido|Newcastle|L|
+NCU|Nukus||Uzbequistão|Nukus|L|
+NDB|Nouadhibou||Mauritânia|Nouadhibou|L|
+NDG|Qiqihar||China|Qiqihar Sanjiazi|L|
+NDJ|N'Djamena||Chade|N'Djamena|L|
+NDR|Al Aaroui||Marrocos|Nador Al Aaroui|L|
+NGB|Ningbo||China|Ningbo Lishe|L|
+NGO|Tokoname||Japão|Chubu Centrair|L|
+NGS|Nagasaki||Japão|Nagasaki|L|
+NIM|Niamey||Níger|Diori Hamani|L|
+NJC|Nizhnevartovsk||Rússia|Nizhnevartovsk|L|
+NJF|Najaf||Iraque|Al Najaf|L|
+NKC|Nouakchott||Mauritânia|Nouakchott–Oumtounsy|L|
+NKG|Nanjing||China|Nanjing Lukou|L|
+NLA|Ndola||Zâmbia|Simon Mwansa Kapwepwe|L|
+NLU|Cidade do México|MEX|México|Felipe Ángeles|L|Mexico City
+NMA|Namangan||Uzbequistão|Namangan|L|
+NMI|Navi Mumbai||Índia|Navi Mumbai|L|
+NNG|Nanning (Jiangnan)||China|Nanning Wuxu|L|
+NOC|Charlestown||Irlanda|Ireland West Airport Knock|L|
+NOS|Nosy Be||Madagascar|Nosy Be|L|
+NOU|Nouméa (La Tontouta)||Nova Caledônia|La Tontouta|L|
+NQN|Neuquén||Argentina|Presidente Perón|L|
+NQZ|Astana||Cazaquistão|Nursultan Nazarbayev|L|
+NRN|Weeze||Alemanha|Weeze (Niederrhein)|L|
+NRT|Narita||Japão|Narita|L|
+NSI|Yaoundé||Camarões|Yaoundé Nsimalen|L|
+NSK|Norilsk||Rússia|Alykel|L|
+NTE|Nantes||França|Nantes Atlantique|L|
+NTL|Williamtown|NSW|Austrália|Newcastle|L|
+NUE|Nuremberg||Alemanha|Nuremberg|L|
+NUM|Sharma||Arábia Saudita|Neom Bay|L|
+NVT|Navegantes|SC|Brasil|Ministro Victor Konder|L|
+NYO|Nyköping||Suécia|Stockholm Skavsta|L|
+NYT|Naypyitaw||Mianmar (Birmânia)|Nay Pyi Taw|L|
+OAK|Oakland|CA|Estados Unidos|Oakland San Francisco Bay|L|
+OAX|Oaxaca|OAX|México|Xoxocotlán|L|
+OCS|Corisco Island||Guiné Equatorial|Corisco|L|
+ODE|Odense||Dinamarca|Odense Hans Christian Andersen|L|
+OEC|Oecussi-Ambeno||Timor-Leste|Oecusse Route of the Sandalwood|L|
+OGG|Kahului|HI|Estados Unidos|Kahului|L|
+OHD|Ohrid||Macedônia do Norte|Ohrid St. Paul the Apostle|L|
+OHS|Suhar||Omã|Suhar|L|
+OKA|Naha||Japão|Naha|L|
+OKC|Oklahoma City|OK|Estados Unidos|OKC Will Rogers World|L|
+OKJ|Okayama||Japão|Okayama Momotaro|L|
+OLB|Olbia (SS)||Itália|Olbia Costa Smeralda|L|
+OMA|Omaha|NE|Estados Unidos|Eppley Airfield|L|
+OMO|Mostar||Bósnia e Herzegovina|Mostar|L|
+OMR|Oradea||Romênia|Oradea|L|
+OMS|Omsk||Rússia|Omsk Central|L|
+ONT|Ontario|CA|Estados Unidos|Ontario|L|
+OOL|Gold Coast|QLD|Austrália|Gold Coast|L|
+OPO|Porto||Portugal|Francisco de Sá Carneiro|L|
+ORD|Chicago|IL|Estados Unidos|Chicago O'Hare|L|
+ORF|Norfolk|VA|Estados Unidos|Norfolk|L|
+ORK|Cork||Irlanda|Cork|L|
+ORN|Es-Sénia||Argélia|Oran Es-Sénia (Ahmed Ben Bella)|L|
+ORU|Oruro||Bolívia|Juan Mendoza|L|
+ORY|Paris (Orly, Val-de-Marne)||França|Paris-Orly|L|
+OSL|Oslo (Gardermoen)||Noruega|Oslo-Gardermoen|L|
+OSR|Mošnov||Tchéquia|Leoš Janáček Airport Ostrava|L|
+OSS|Osh||Quirguistão|Osh|L|
+OST|Oostende||Bélgica|Ostend-Bruges|L|
+OTP|Otopeni||Romênia|Bucharest Henri Coandă|L|
+OUA|Ouagadougou||Burquina Faso|Ouagadougou Thomas Sankara|L|
+OUD|Ahl Angad||Marrocos|Oujda Angads|L|
+OUL|Oulu / Oulunsalo||Finlândia|Oulu|L|
+OVB|Novosibirsk||Rússia|Novosibirsk Tolmachevo|L|
+OVD|Ranón||Espanha|Asturias|L|
+OXB|Bissau||Guiné-Bissau|Osvaldo Vieira|L|
+OZG|Zagora||Marrocos|Zagora|L|
+OZZ|Ouarzazate||Marrocos|Ouarzazate|L|
+PAD|Büren||Alemanha|Paderborn Lippstadt|L|
+PAP|Port-au-Prince||Haiti|Toussaint Louverture|L|
+PBC|Puebla|PUE|México|Hermanos Serdán|L|
+PBH|Paro||Butão|Paro|L|
+PBM|Paramaribo||Suriname|Johan Adolf Pengel|L|
+PCL|Pucallpa||Peru|Cap FAP David Abenzur Rengifo|L|
+PDG|Padang (Katapiang)||Indonésia|Minangkabau|L|
+PDL|Ponta Delgada||Portugal|João Paulo II|L|
+PDV|Plovdiv||Bulgária|Plovdiv|L|
+PDX|Portland|OR|Estados Unidos|Portland|L|
+PED|Pardubice||Tchéquia|Pardubice|L|
+PEE|Perm||Rússia|Perm|L|
+PEG|Perugia (PG)||Itália|Perugia San Francesco d'Assisi – Umbria|L|
+PEK|Pequim||China|Beijing Capital|L|Beijing
+PEN|Penang||Malásia|Penang|L|
+PER|Perth|WA|Austrália|Perth|L|
+PEV|Pécs||Hungria|Pécs-Pogány|L|
+PEW|Peshawar||Paquistão|Bacha Khan|L|
+PFO|Paphos||Chipre|Paphos|L|
+PHC|Port Harcourt||Nigéria|Port Harcourt|L|
+PHE|Port Hedland|WA|Austrália|Port Hedland|L|
+PHH|Pokhara||Nepal|Pokhara|L|
+PHL|Filadélfia|PA|Estados Unidos|Philadelphia|L|Philadelphia
+PHX|Phoenix|AZ|Estados Unidos|Phoenix Sky Harbor|L|
+PIE|Pinellas Park|FL|Estados Unidos|St. Petersburg Clearwater|L|
+PIK|Prestwick, South Ayrshire||Reino Unido|Glasgow Prestwick|L|
+PIT|Pittsburgh|PA|Estados Unidos|Pittsburgh|L|
+PKC|Petropavlovsk-Kamchatsky||Rússia|Yelizovo|L|
+PKX|Pequim||China|Beijing Daxing|L|Beijing
+PKZ|Pakse||Laos|Pakse|L|
+PLQ|Palanga||Lituânia|Palanga|L|
+PLS|Providenciales||Ilhas Turcas e Caicos|Providenciales|L|
+PLX|Semey||Cazaquistão|Semei|L|
+PLZ|Gqeberha (Port Elizabeth)||África do Sul|Chief Dawid Stuurman|L|
+PMC|Puerto Montt||Chile|El Tepual|L|
+PMI|Palma de Mallorca||Espanha|Palma de Mallorca|L|
+PMO|Palermo||Itália|Falcone–Borsellino|L|
+PMV|Isla Margarita||Venezuela|Del Caribe Santiago Mariño|L|
+PNK|Pontianak||Indonésia|Supadio|L|
+PNQ|Pune||Índia|Pune|L|
+PNR|Pointe Noire||República do Congo|Antonio Agostinho-Neto|L|
+PNS|Pensacola|FL|Estados Unidos|Pensacola|L|
+POA|Porto Alegre|RS|Brasil|Porto Alegre-Salgado Filho|L|
+POG|Port Gentil||Gabão|Port Gentil|L|
+POM|Port Moresby||Papua-Nova Guiné|Port Moresby Jacksons|L|
+POS|Port of Spain||Trinidad e Tobago|Piarco|L|
+POZ|Poznań||Polônia|Poznań-Ławica|L|
+PPG|Pago Pago||Samoa Americana|Pago Pago|L|
+PPK|Petropavl||Cazaquistão|Petropavl|L|
+PPS|Puerto Princesa||Filipinas|Puerto Princesa International Airport / PAF Antonio Bautista Air Base|L|
+PPT|Papeete||Polinésia Francesa|Fa'a'ā|L|
+PQC|Phu Quoc Island||Vietnã|Phú Quốc|L|
+PRG|Praga||Tchéquia|Václav Havel Airport Prague|L|Prague
+PRN|Prishtina||Kosovo|Priština Adem Jashari|L|
+PSA|Pisa (PI)||Itália|Pisa|L|
+PSD|Port Said||Egito|Port Said|L|
+PSP|Palm Springs|CA|Estados Unidos|Palm Springs|L|
+PSR|Pescara||Itália|Abruzzo|L|
+PTG|Polokwane||África do Sul|Polokwane|L|
+PTP|Pointe-à-Pitre||Guadalupe|Maryse Condé|L|
+PTY|Tocumen||Panamá|Tocumen|L|
+PUJ|Punta Cana||República Dominicana|Punta Cana|L|
+PUQ|Punta Arenas||Chile|President Carlos Ibáñez|L|
+PUS|Busan||Coreia do Sul|Gimhae|L|
+PUY|Pula||Croácia|Pula|L|
+PVD|Providence/Warwick|RI|Estados Unidos|Rhode Island T. F. Green|L|
+PVG|Shanghai (Pudong)||China|Shanghai Pudong|L|
+PVH|Porto Velho|RO|Brasil|Governador Jorge Teixeira de Oliveira|L|
+PVR|Puerto Vallarta|JAL|México|Puerto Vallarta|L|
+PWM|Portland|ME|Estados Unidos|Portland International Jetport|L|
+PWQ|Pavlodar||Cazaquistão|Pavlodar|L|
+PYK|Karaj||Irã|Payam|L|
+PZO|Guyana City||Venezuela|General Manuel Carlos Piar|L|
+PZU|Port Sudan||Sudão|Port Sudan New|L|
+QRO|Querétaro|QUE|México|Querétaro Intercontinental|L|
+RAI|Praia||Cabo Verde|Nelson Mandela|L|
+RAK|Marrakech||Marrocos|Marrakesh Menara|L|Marrakesh
+RAR|Avarua||Ilhas Cook|Rarotonga|L|
+RBA|Rabat||Marrocos|Rabat-Salé|L|
+RBR|Rio Branco|AC|Brasil|Rio Branco-Plácido de Castro|L|
+RDU|Raleigh/Durham|NC|Estados Unidos|Raleigh-Durham|L|
+REC|Recife|PE|Brasil|Recife/Guararapes - Gilberto Freyre|L|
+RES|Resistencia||Argentina|Resistencia|L|
+REU|Reus||Espanha|Reus|L|
+RGL|Rio Gallegos||Argentina|Piloto Civil Norberto Fernández|L|
+RGN|Yangon||Mianmar (Birmânia)|Yangon|L|
+RHO|Rhodes||Grécia|Rhodes International Airport "Diagoras"|L|
+RIC|Richmond|VA|Estados Unidos|Richmond|L|
+RIX|Riga||Letônia|Riga|L|
+RIY|Mukalla(Riyan)||Iêmen|Riyan|L|
+RJK|Rijeka(Omišalj)||Croácia|Rijeka|L|
+RKT|Ras Al Khaimah||Emirados Árabes Unidos|Ras Al Khaimah|L|
+RKZ|Xigazê (Samzhubzê)||China|Xigaze Peace Airport / Shigatse Air Base|L|
+RMF|Marsa Alam||Egito|Marsa Alam|L|
+RMI|Rimini (RN)||Itália|Federico Fellini|L|
+RML|Colombo||Sri Lanka|Colombo Ratmalana|L|
+RMO|Chişinău||Moldávia|Chişinău|L|
+RMQ|Taichung (Qingshui)||Taiwan|Taichung International Airport / Ching Chuang Kang Air Base|L|
+RMU|Corvera||Espanha|Region of Murcia|L|
+RNO|Reno|NV|Estados Unidos|Reno Tahoe|L|
+ROB|Monrovia||Libéria|Roberts|L|
+ROC|Rochester|NY|Estados Unidos|Frederick Douglass Greater Rochester|L|
+ROP|Rota Island||Ilhas Marianas do Norte|Rota|L|
+ROR|Babelthuap Island||Palau|Roman Tmetuchl|L|
+ROS|Rosario||Argentina|Rosario Islas Malvinas|L|
+RSI|Hanak||Arábia Saudita|Red Sea|L|
+RSW|Fort Myers|FL|Estados Unidos|Southwest Florida|L|
+RTB|Coxen Hole||Honduras|Juan Manuel Gálvez|L|
+RTM|Rotterdam||Países Baixos|Rotterdam The Hague|L|
+RUH|Riad||Arábia Saudita|King Khalid|L|Riyadh
+RUN|Sainte-Marie||Reunião|Roland Garros|L|
+RVN|Rovaniemi||Finlândia|Rovaniemi|L|
+RZE|Jasionka||Polônia|Rzeszów-Jasionka|L|
+SAG|Kakadi||Índia|Shirdi|L|
+SAH|Sanaa||Iêmen|Sanaa|L|
+SAI|Siem Reap||Camboja|Siem Reap-Angkor|L|
+SAL|San Salvador (San Luis Talpa)||El Salvador|El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez|L|
+SAN|San Diego|CA|Estados Unidos|San Diego|L|
+SAP|San Pedro Sula||Honduras|Ramón Villeda Morales|L|
+SAT|San Antonio|TX|Estados Unidos|San Antonio|L|
+SAV|Savannah|GA|Estados Unidos|Savannah Hilton Head|L|
+SAW|Pendik, Istanbul||Turquia|Istanbul Sabiha Gökçen|L|
+SBD|San Bernardino|CA|Estados Unidos|San Bernardino|L|
+SBZ|Sibiu||Romênia|Sibiu|L|
+SCL|Santiago||Chile|Comodoro Arturo Merino Benítez|L|
+SCO|Aktau||Cazaquistão|Aktau|L|
+SCQ|Santiago de Compostela||Espanha|Santiago-Rosalía de Castro|L|
+SCR|Malung-Sälen||Suécia|Scandinavian Mountains|L|
+SCU|Santiago||Cuba|Antonio Maceo|L|
+SCV|Suceava||Romênia|Suceava Ștefan cel Mare|L|
+SDF|Louisville|KY|Estados Unidos|Louisville Muhammad Ali|L|
+SDJ|Natori||Japão|Sendai|L|
+SDQ|Santo Domingo||República Dominicana|Las Américas|L|
+SDU|Rio de Janeiro|RJ|Brasil|Santos Dumont|L|Santos Dumont
+SEA|Seattle|WA|Estados Unidos|Seattle–Tacoma|L|
+SEZ|Victoria||Seicheles|Seychelles|L|
+SFB|Orlando|FL|Estados Unidos|Orlando Sanford|L|
+SFO|São Francisco|CA|Estados Unidos|San Francisco|L|San Francisco
+SFS|Olongapo||Filipinas|Subic Bay International Airport / Naval Air Station Cubi Point|L|
+SGC|Surgut||Rússia|Surgut|L|
+SGN|Ho Chi Minh City||Vietnã|Tan Son Nhat|L|
+SHA|Shanghai (Minhang)||China|Shanghai Hongqiao|L|
+SHE|Shenyang||China|Shenyang Taoxian|L|
+SHJ|Sharjah||Emirados Árabes Unidos|Sharjah|L|
+SHO|Mpaka||Essuatíni|King Mswati III|L|
+SID|Espargos||Cabo Verde|Amílcar Cabral|L|
+SIN|Singapura||Singapura|Singapore Changi|L|Singapore
+SJC|San Jose|CA|Estados Unidos|Mineta San Jose|L|
+SJD|San José del Cabo|BCS|México|Los Cabos|L|
+SJJ|Sarajevo||Bósnia e Herzegovina|Sarajevo|L|
+SJO|San José (Alajuela)||Costa Rica|Juan Santamaría|L|
+SJU|San Juan||Porto Rico|Luis Munoz Marin|L|
+SJW|Shijiazhuang||China|Shijiazhuang Zhengding|L|
+SKB|Basseterre||São Cristóvão e Névis|Robert L. Bradshaw|L|
+SKD|Samarkand||Uzbequistão|Samarkand|L|
+SKG|Thessaloniki||Grécia|Thessaloniki Macedonia|L|
+SKO|Sokoto||Nigéria|Sadiq Abubakar III|L|
+SKP|Ilinden||Macedônia do Norte|Skopje|L|
+SKT|Sialkot||Paquistão|Sialkot|L|
+SKX|Saransk||Rússia|Saransk|L|
+SLA|Salta||Argentina|Martín Miguel de Güemes|L|
+SLC|Salt Lake City|UT|Estados Unidos|Salt Lake City|L|
+SLL|Salalah||Omã|Salalah|L|
+SLZ|São Luís|MA|Brasil|Marechal Cunha Machado|L|
+SMF|Sacramento|CA|Estados Unidos|Sacramento|L|
+SNA|Santa Ana|CA|Estados Unidos|John Wayne Orange County|L|
+SNC|Salinas/La Libertad||Equador|General Ulpiano Paez|L|
+SNN|Shannon||Irlanda|Shannon|L|
+SNU|Santa Clara||Cuba|Abel Santamaria|L|
+SOC|Surakarta||Indonésia|Adisoemarmo|L|
+SOF|Sófia||Bulgária|Sofia|L|Sofia
+SPU|Split||Croácia|Split Saint Jerome|L|
+SPX|Al Jiza||Egito|Sphinx|L|
+SRE|Sucre||Bolívia|Alcantarí|L|
+SRG|Semarang||Indonésia|Jenderal Ahmad Yani|L|
+SRQ|Sarasota/Bradenton|FL|Estados Unidos|Sarasota Bradenton|L|
+SSA|Salvador|BA|Brasil|Deputado Luiz Eduardo Magalhães|L|
+SSG|Malabo||Guiné Equatorial|Malabo|L|
+SSH|Sharm El Sheikh||Egito|Sharm El Sheikh|L|
+STI|Santiago||República Dominicana|Cibao|L|
+STL|St Louis|MO|Estados Unidos|St. Louis Lambert|L|
+STN|London, Essex||Reino Unido|London Stansted|L|
+STR|Stuttgart||Alemanha|Stuttgart|L|
+STT|Charlotte Amalie||Ilhas Virgens Americanas|Cyril E. King|L|
+STV|Surat||Índia|Surat|L|
+SUB|Surabaya||Indonésia|Juanda|L|
+SUF|Lamezia Terme (CZ)||Itália|Lamezia Terme Sant'Eufemia|L|
+SUI|Sukhumi||Geórgia|Vladislav Ardzinba Sukhum|L|
+SUV|Nausori||Fiji|Nausori|L|
+SVD|Kingstown||São Vicente e Granadinas|Argyle|L|
+SVG|Stavanger||Noruega|Stavanger Airport, Sola|L|
+SVO|Moscou||Rússia|Sheremetyevo|L|Moscow
+SVQ|Sevilha||Espanha|Seville|L|Seville
+SVX|Yekaterinburg||Rússia|Koltsovo|L|
+SWA|Jieyang (Rongcheng)||China|Jieyang Chaoshan|L|
+SXB|Strasbourg||França|Strasbourg|L|
+SXM|Sint Maarten||Sint Maarten|Princess Juliana|L|
+SXR|Srinagar||Índia|Srinagar|L|
+SYD|Sydney (Mascot)|NSW|Austrália|Sydney Kingsford Smith|L|
+SYR|Syracuse|NY|Estados Unidos|Syracuse Hancock|L|
+SYX|Sanya (Tianya)||China|Sanya Phoenix|L|
+SYZ|Shiraz||Irã|Shiraz Shahid Dastghaib|L|
+SZB|Subang||Malásia|Sultan Abdul Aziz Shah|L|
+SZG|Salzburg||Áustria|Salzburg|L|
+SZX|Shenzhen||China|Shenzhen Bao'an|L|
+SZZ|Szczecin(Glewice)||Polônia|Solidarity Szczecin–Goleniów|L|
+TAB|Scarborough||Trinidad e Tobago|A.N.R. Robinson|L|
+TAE|Daegu||Coreia do Sul|Daegu|L|
+TAG|Panglao||Filipinas|Bohol-Panglao|L|
+TAK|Takamatsu||Japão|Takamatsu|L|
+TAO|Qingdao (Jiaozhou)||China|Qingdao Jiaodong|L|
+TAS|Tashkent||Uzbequistão|Tashkent|L|
+TAZ|Daşoguz||Turcomenistão|Dashoguz|L|
+TBS|Tbilisi||Geórgia|Tbilisi|L|
+TBU|Nuku'alofa||Tonga|Fua'amotu|L|
+TBZ|Tabriz||Irã|Tabriz|L|
+TET|Tete||Moçambique|Tete|L|
+TFN|Tenerife||Espanha|Tenerife Norte-Ciudad de La Laguna|L|
+TFS|Tenerife||Espanha|Tenerife Sur|L|
+TFU|Chengdu (Jianyang)||China|Chengdu Tianfu|L|
+TGD|Podgorica||Montenegro|Podgorica Airport / Podgorica Golubovci Airbase|L|
+THR|Teerã||Irã|Mehrabad|L|Tehran
+TIA|Rinas||Albânia|Tirana International Airport Mother Teresa|L|
+TIF|Taif||Arábia Saudita|Taif|L|
+TIJ|Tijuana|BCN|México|General Abelardo L. Rodriguez|L|
+TIR|Tirupati||Índia|Tirupati|L|
+TJM|Tyumen||Rússia|Roshchino|L|
+TJU|Kulob||Tadjiquistão|Kulob|L|
+TKK|Weno Island||Micronésia|Chuuk|L|
+TKS|Tokushima||Japão|Tokushima Awaodori Airport / JMSDF Tokushima Air Base|L|
+TKU|Turku||Finlândia|Turku|L|
+TLC|Toluca|MEX|México|Adolfo López Mateos|L|
+TLL|Talin||Estônia|Lennart Meri Tallinn|L|Tallinn
+TLM|Zenata||Argélia|Zenata – Messali El Hadj|L|
+TLS|Toulouse/Blagnac||França|Toulouse-Blagnac|L|
+TLV|Tel Aviv||Israel|Ben Gurion|L|
+TML|Tamale||Gana|Yakubu Tali|L|
+TMM|Toamasina||Madagascar|Toamasina Ambalamanasy|L|
+TMP|Tampere / Pirkkala||Finlândia|Tampere-Pirkkala|L|
+TMR|Tamanrasset||Argélia|Aguenar – Hadj Bey Akhamok|L|
+TMS|São Tomé||São Tomé e Príncipe|São Tomé|L|
+TNA|Jinan (Licheng)||China|Jinan Yaoqiang|L|
+TNG|Tangier||Marrocos|Tangier Ibn Battuta|L|
+TNN|Tainan (Rende)||Taiwan|Tainan International Airport / Tainan Air Base|L|
+TNR|Antananarivo||Madagascar|Ivato|L|
+TOF|Tomsk||Rússia|Tomsk Kamov|L|
+TOM|Timbuktu||Mali|Tombouktou|L|
+TOS|Tromsø||Noruega|Tromsø|L|
+TPA|Tampa|FL|Estados Unidos|Tampa|L|
+TPE|Taoyuan||Taiwan|Taiwan Taoyuan|L|
+TQO|Tulum|ROO|México|Felipe Carrillo Puerto International Airport Tulum|L|
+TRD|Trondheim||Noruega|Trondheim Airport, Værnes|L|
+TRF|Sandefjord(Torp)||Noruega|Sandefjord Airport, Torp|L|
+TRN|Caselle Torinese (TO)||Itália|Turin|L|
+TRS|Ronchi dei Legionari/Trieste||Itália|Trieste|L|
+TRU|Trujillo||Peru|Capitán FAP Carlos Martínez de Pinillos|L|
+TRV|Thiruvananthapuram||Índia|Thiruvananthapuram|L|
+TRW|South Tarawa||Quiribati|Bonriki|L|
+TRZ|Tiruchirappalli||Índia|Tiruchirappalli|L|
+TSA|Taipei (Songshan)||Taiwan|Taipei Songshan|L|
+TSF|Treviso (TV)||Itália|Treviso|L|
+TSN|Tianjin||China|Tianjin Binhai|L|
+TSR|Timişoara||Romênia|Timișoara Traian Vuia|L|
+TTU|Tétouan||Marrocos|Sania Ramel|L|
+TUC|San Miguel de Tucumán||Argentina|Teniente Benjamín Matienzo|L|
+TUK|Turbat||Paquistão|Turbat|L|
+TUL|Tulsa|OK|Estados Unidos|Tulsa|L|
+TUN|Túnis||Tunísia|Tunis Carthage|L|Tunis
+TUS|Tucson|AZ|Estados Unidos|Tucson|L|
+TUU|Tabuk||Arábia Saudita|Prince Sultan bin Abdulaziz|L|
+TXN|Huangshan||China|Huangshan Tunxi|L|
+TYN|Taiyuan||China|Taiyuan Wusu|L|
+TYS|Knoxville/Maryville|TN|Estados Unidos|McGhee Tyson|L|
+TZL|Dubrave Gornje||Bósnia e Herzegovina|Tuzla|L|
+UBN|Ulaanbaatar (Sergelen)||Mongólia|Ulaanbaatar Chinggis Khaan|L|
+UET|Quetta||Paquistão|Quetta|L|
+UFA|Ufa||Rússia|Ufa|L|
+UGC|Urgench||Uzbequistão|Urgench|L|
+UIO|Quito||Equador|Mariscal Sucre|L|
+UKB|Kobe||Japão|Kobe|L|
+UKK|Ust-Kamenogorsk (Oskemen)||Cazaquistão|Oskemen|L|
+ULH|Al-Ula||Arábia Saudita|Al-Ula|L|
+UME|Umeå||Suécia|Umeå|L|
+UPG|Makassar||Indonésia|Sultan Hasanuddin|L|
+URA|Uralsk||Cazaquistão|Manshuk Mametova|L|
+URC|Ürümqi||China|Ürümqi Tianshan|L|
+USM|Na Thon (Ko Samui Island)||Tailândia|Samui|L|
+UTH|Udon Thani||Tailândia|Udon Thani|L|
+UTP|Rayong||Tailândia|U-Tapao–Rayong–Pattaya|L|
+UUD|Ulan Ude||Rússia|Baikal|L|
+UUS|Yuzhno-Sakhalinsk||Rússia|Yuzhno-Sakhalinsk|L|
+UVF|Vieux Fort||Santa Lúcia|Hewanorra|L|
+UYU|Quijarro||Bolívia|Joya Andina|L|
+VAA|Vaasa||Finlândia|Vaasa|L|
+VAR|Varna||Bulgária|Varna|L|
+VAV|Vava'u Island||Tonga|Vava'u|L|
+VBY|Visby||Suécia|Visby|L|
+VCA|Can Tho||Vietnã|Can Tho|L|
+VCE|Venezia (VE)||Itália|Venice Marco Polo|L|
+VCP|Campinas|SP|Brasil|Viracopos|L|Campinas
+VER|Veracruz|VER|México|General Heriberto Jara|L|
+VFA|Victoria Falls||Zimbábue|Victoria Falls|L|
+VGA|Vijayawada||Índia|Vijayawada|L|
+VIE|Viena||Áustria|Vienna|L|Vienna
+VIL|Dakhla||Saara Ocidental|Dakhla|L|
+VIX|Vitória|ES|Brasil|Eurico de Aguiar Salles|L|
+VKO|Moscou||Rússia|Vnukovo|L|Moscow
+VLC|Valencia||Espanha|Valencia|L|
+VLI|Port Vila||Vanuatu|Bauerfield|L|
+VLN|Valencia||Venezuela|Arturo Michelena|L|
+VNO|Vilnius||Lituânia|Vilnius|L|
+VNS|Varanasi||Índia|Lal Bahadur Shastri|L|
+VOG|Volgograd||Rússia|Volgograd|L|
+VRA|Matanzas||Cuba|Juan Gualberto Gomez|L|
+VRN|Caselle (VR)||Itália|Verona Villafranca Valerio Catullo|L|
+VSA|Villahermosa|TAB|México|Carlos Rovirosa Pérez|L|
+VST|Stockholm / Västerås||Suécia|Stockholm Västerås|L|
+VTE|Vientiane||Laos|Wattay|L|
+VTZ|Visakhapatnam||Índia|Alluri Sitarama Raju International Airport (Vizag)|L|
+VVI|Santa Cruz||Bolívia|Viru Viru|L|
+VVO|Artyom||Rússia|Vladivostok|L|
+VXE|São Pedro||Cabo Verde|Cesaria Evora|L|
+WAW|Varsóvia||Polônia|Warsaw Chopin|L|Warsaw
+WDH|Windhoek||Namíbia|Hosea Kutako|L|
+WLG|Wellington||Nova Zelândia|Wellington|L|
+WLS|Wallis Island||Wallis e Futuna|Hihifo|L|
+WMI|Nowy Dwór Mazowiecki||Polônia|Warsaw Modlin|L|
+WNZ|Wenzhou (Longwan)||China|Wenzhou Longwan|L|
+WRO|Wrocław||Polônia|Copernicus Wrocław|L|
+WSI|Sydney|NSW|Austrália|Western Sydney International (Nancy-Bird Walton)|L|
+WTB|Toowoomba|QLD|Austrália|Toowoomba Wellcamp|L|
+WUH|Wuhan (Huangpi)||China|Wuhan Tianhe|L|
+WUX|Wuxi||China|Sunan Shuofang|L|
+WVB|Walvis Bay(Rooikop)||Namíbia|Walvis Bay|L|
+XBJ|Birjand||Irã|Birjand|L|
+XIY|Xi'an||China|Xi'an Xianyang|L|
+XMN|Xiamen||China|Xiamen Gaoqi|L|
+XNN|Haidong (Huzhu Tu Autonomous County)||China|Xining Caojiabao|L|
+XPL|Palmerola||Honduras|Palmerola|L|
+YAP|Yap Island||Micronésia|Yap|L|
+YCU|Yuncheng (Yanhu)||China|Yuncheng Yanhu|L|
+YEG|Edmonton|AB|Canadá|Edmonton|L|
+YHM|Hamilton|ON|Canadá|John C. Munro Hamilton|L|
+YHZ|Halifax|NS|Canadá|Halifax / Stanfield|L|
+YIA|Yogyakarta||Indonésia|Yogyakarta|L|
+YIW|Yiwu/Jinhua||China|Yiwu|L|
+YKS|Yakutsk||Rússia|Platon Oyunsky Yakutsk|L|
+YLW|Kelowna|BC|Canadá|Kelowna|L|
+YNB|Yanbu||Arábia Saudita|Prince Abdulmohsen Bin Abdulaziz|L|
+YNT|Yantai||China|Yantai Penglai|L|
+YNY|Gonghang-ro||Coreia do Sul|Yangyang|L|
+YNZ|Yancheng (Tinghu)||China|Yancheng Nanyang|L|
+YOW|Ottawa|ON|Canadá|Ottawa Macdonald-Cartier|L|
+YQB|Quebec|QC|Canadá|Quebec Jean Lesage|L|
+YQG|Windsor|ON|Canadá|Windsor|L|
+YUL|Montréal|QC|Canadá|Montreal / Pierre Elliott Trudeau|L|
+YVR|Vancouver|BC|Canadá|Vancouver|L|
+YWG|Winnipeg|MB|Canadá|Winnipeg / James Armstrong Richardson|L|
+YXE|Saskatoon|SK|Canadá|Saskatoon John G. Diefenbaker|L|
+YYC|Calgary|AB|Canadá|Calgary|L|
+YYJ|Victoria|BC|Canadá|Victoria|L|
+YYT|St. John's|NL|Canadá|St. John's|L|
+YYZ|Toronto|ON|Canadá|Toronto Pearson|L|
+ZAD|Zadar||Croácia|Zadar|L|
+ZAG|Velika Gorica||Croácia|Zagreb Franjo Tuđman|L|
+ZAH|Zahedan||Irã|Zahedan|L|
+ZAM|Zamboanga||Filipinas|Zamboanga|L|
+ZAZ|Zaragoza||Espanha|Zaragoza|L|
+ZCO|Temuco||Chile|La Araucanía|L|
+ZHA|Zhanjiang||China|Zhanjiang Wuchuan|L|
+ZIA|Moscou||Rússia|Zhukovsky|L|Moscow
+ZIH|Ixtapa|GRO|México|Ixtapa-Zihuatanejo|L|
+ZNZ|Zanzibar||Tanzânia|Abeid Amani Karume|L|
+ZQN|Queenstown||Nova Zelândia|Queenstown|L|
+ZRH|Zurique||Suíça|Zürich|L|Zurich
+ZSA|San Salvador||Bahamas|San Salvador|L|
+ZSE|Saint-Pierre||Reunião|Saint-Pierre Pierrefonds|L|
+ZTH|Zakynthos||Grécia|Zakynthos International Airport "Dionysios Solomos"|L|
+ZUH|Zhuhai (Jinwan)||China|Zhuhai Jinwan|L|
+ZYL|Sylhet||Bangladesh|Osmany|L|
+AAA|Anaa||Polinésia Francesa|Anaa|M|
+AAP|Samarinda||Indonésia|Aji Pangeran Tumenggung Pranoto|M|
+AAT|Altay||China|Altay Xuedu|M|
+AAX|Araxá|MG|Brasil|Romeu Zema|M|
+AAY|Al Ghaydah||Iêmen|Al Ghaydah|M|
+ABE|Allentown/Bethlehem|PA|Estados Unidos|Lehigh Valley|M|
+ABI|Abilene|TX|Estados Unidos|Abilene|M|
+ABK|Kebri Dahar||Etiópia|Kebri Dahar|M|
+ABL|Ambler|AK|Estados Unidos|Ambler|M|
+ABR|Aberdeen|SD|Estados Unidos|Aberdeen|M|
+ABS|Abu Simbel||Egito|Abu Simbel|M|
+ABT|Al-Baha||Arábia Saudita|King Saud Bin Abdulaziz (Al Baha)|M|
+ABX|East Albury|NSW|Austrália|Albury|M|
+ABY|Albany|GA|Estados Unidos|Southwest Georgia|M|
+ACH|St. Gallen||Suíça|Sankt Gallen Altenrhein|M|
+ACI|Saint Anne||Guernsey|Alderney|M|
+ACK|Nantucket|MA|Estados Unidos|Nantucket Memorial|M|
+ACT|Waco|TX|Estados Unidos|Waco|M|
+ACV|Arcata/Eureka|CA|Estados Unidos|California Redwood Coast-Humboldt County|M|
+ACX|Xingyi||China|Xingyi Wanfenglin|M|
+ACY|Atlantic City|NJ|Estados Unidos|Atlantic City|M|
+ADF|Adıyaman||Turquia|Adıyaman|M|
+ADK|Adak|AK|Estados Unidos|Adak|M|
+ADQ|Kodiak|AK|Estados Unidos|Kodiak|M|
+ADU|Ardabil||Irã|Ardabil|M|
+AEB|Baise (Tianyang)||China|Baise (Bose) Bama|M|
+AEU|Abu Musa||Irã|Abu Musa Island|M|
+AEX|Alexandria|LA|Estados Unidos|Alexandria|M|
+AFA|San Rafael||Argentina|Suboficial Ay Santiago Germano|M|
+AFL|Alta Floresta|MT|Brasil|Piloto Osvaldo Marques Dias|M|
+AFZ|Sabzevar||Irã|Sabzevar|M|
+AGH|Ängelholm||Suécia|Ängelholm-Helsingborg|M|
+AGR|Agra||Índia|Agra Airport / Agra Air Force Station|M|
+AGS|Augusta|GA|Estados Unidos|Augusta Regional At Bush Field|M|
+AGX|Agatti||Índia|Agatti|M|
+AHA|Ambikapur||Índia|Maa Mahamaya|M|
+AHE|Ahe Atoll||Polinésia Francesa|Ahe|M|
+AHO|Alghero||Itália|Alghero-Fertilia|M|
+AHU|Al Hoceima||Marrocos|Cherif Al Idrissi|M|
+AIA|Alliance|NE|Estados Unidos|Alliance Municipal|M|
+AIN|Wainwright|AK|Estados Unidos|Wainwright|M|
+AJA|Ajaccio||França|Ajaccio Napoléon Bonaparte airport|M|
+AJI|Ağrı||Turquia|Ağrı|M|
+AJL|Aizawl (Lengpui)||Índia|Lengpui|M|
+AJN|Ouani||Comores|Ouani|M|
+AJR|Arvidsjaur||Suécia|Arvidsjaur|M|
+AJU|Aracaju|SE|Brasil|Aracaju - Santa Maria|M|
+AKF|Kufra||Líbia|Kufra|M|
+AKJ|Higashikagura||Japão|Asahikawa|M|
+AKN|King Salmon|AK|Estados Unidos|King Salmon|M|
+AKP|Anaktuvuk Pass|AK|Estados Unidos|Anaktuvuk Pass|M|
+AKR|Akure||Nigéria|Akure|M|
+AKU|Aksu (Onsu)||China|Aksu Hongqipo|M|
+AKY|Sittwe||Mianmar (Birmânia)|Sittwe|M|
+ALF|Alta||Noruega|Alta|M|
+ALH|Albany|WA|Austrália|Albany|M|
+ALO|Waterloo|IA|Estados Unidos|Waterloo|M|
+ALS|Alamosa|CO|Estados Unidos|San Luis Valley Regional Airport/Bergman Field|M|
+ALW|Walla Walla|WA|Estados Unidos|Walla Walla|M|
+AMA|Amarillo|TX|Estados Unidos|Rick Husband Amarillo|M|
+AMH|Arba Minch||Etiópia|Arba Minch|M|
+AMV|Amderma||Rússia|Amderma|M|
+ANI|Aniak|AK|Estados Unidos|Aniak|M|
+ANR|Antuérpia||Bélgica|Antwerp International Airport (Deurne)|M|Antwerp
+ANV|Anvik|AK|Estados Unidos|Anvik|M|
+ANX|Andenes||Noruega|Andøya Airport, Andenes|M|
+AOG|Anshan||China|Anshan Teng'ao Airport / Anshan Air Base|M|
+AOI|Falconara Marittima (AN)||Itália|Marche|M|
+AOK|Karpathos Island||Grécia|Karpathos|M|
+AOO|Altoona|PA|Estados Unidos|Altoona Blair County|M|
+AOR|Alor Satar||Malásia|Sultan Abdul Halim|M|
+APF|Nápoles|FL|Estados Unidos|Naples Municipal|M|Naples
+APN|Alpena|MI|Estados Unidos|Alpena County|M|
+APO|Carepa||Colômbia|Antonio Roldán Betancur|M|
+AQA|Araraquara|SP|Brasil|Araraquara|M|
+AQG|Anqing||China|Anqing Tianzhushan Airport / Anqing North Air Base|M|
+ARC|Arctic Village|AK|Estados Unidos|Arctic Village|M|
+ARH|Archangelsk||Rússia|Talagi|M|
+ARI|Arica||Chile|Chacalluta|M|
+ARK|Arusha||Tanzânia|Arusha|M|
+ARM|Armidale|NSW|Austrália|Armidale|M|
+ART|Watertown|NY|Estados Unidos|Watertown|M|
+ARU|Araçatuba|SP|Brasil|Araçatuba|M|
+ARW|Arad||Romênia|Arad|M|
+ASD|Andros Town||Bahamas|Andros Town|M|
+ASE|Aspen|CO|Estados Unidos|Aspen-Pitkin County Airport (Sardy Field)|M|
+ASI|Cat Hill||Santa Helena|RAF Ascension Island|M|
+ASJ|Amami||Japão|Amami|M|
+ASM|Asmara||Eritreia|Asmara|M|
+ASO|Asosa||Etiópia|Asosa|M|
+ASP|Alice Springs|NT|Austrália|Alice Springs|M|
+ASV|Ol Tukai||Quênia|Amboseli|M|
+ATC|Arthur's Town||Bahamas|Arthur's Town|M|
+ATK|Atqasuk|AK|Estados Unidos|Atqasuk Edward Burnell Sr Memorial|M|
+ATM|Altamira|PA|Brasil|Altamira Interstate|M|
+ATW|Appleton|WI|Estados Unidos|Appleton|M|
+ATY|Watertown|SD|Estados Unidos|Watertown|M|
+AUC|Arauca||Colômbia|Santiago Perez|M|
+AUG|Augusta|ME|Estados Unidos|Augusta State|M|
+AUQ|Hiva Oa Island||Polinésia Francesa|Hiva Oa-Atuona|M|
+AUR|Aurillac||França|Aurillac airport|M|
+AUX|Araguaína|TO|Brasil|Araguaína|M|
+AVA|Anshun (Xixiu)||China|Anshun Huangguoshu|M|
+AVK|Arvaikheer||Mongólia|Arvaikheer|M|
+AVL|Asheville|NC|Estados Unidos|Asheville|M|
+AVN|Avignon||França|Avignon Caumont airport|M|
+AVP|Wilkes-Barre/Scranton|PA|Estados Unidos|Wilkes-Barre/Scranton|M|
+AVR|Amravati||Índia|Amravati|M|
+AWK|Wake Island||Ilhas Menores Distantes dos EUA|Wake Island Airfield|M|
+AXA|The Valley||Anguila|Clayton J. Lloyd|M|
+AXD|Alexandroupolis||Grécia|Alexandroupoli Democritus|M|
+AXF|Bayanhot||China|Alxa Left Banner Bayanhot|M|
+AXJ|Amakusa||Japão|Amakusa|M|
+AXM|Armenia||Colômbia|El Eden|M|
+AXP|Spring Point||Bahamas|Spring Point|M|
+AXR|Arutua Airport||Polinésia Francesa|Arutua|M|
+AXT|Akita||Japão|Akita|M|
+AXU|Axum||Etiópia|Axum|M|
+AYJ|Faizabad||Índia|Maharshi Valmiki|M|
+AYP|Ayacucho||Peru|Air Force Colonel Alfredo Mendivil Duarte|M|
+AYQ|Yulara|NT|Austrália|Ayers Rock Connellan|M|
+AZA|Mesa|AZ|Estados Unidos|Mesa Gateway|M|
+AZD|Yazd||Irã|Shahid Sadooghi|M|
+AZN|Andijan||Uzbequistão|Andijan|M|
+AZO|Kalamazoo|MI|Estados Unidos|Kalamazoo/Battle Creek|M|
+AZR|Adrar||Argélia|Touat-Cheikh Sidi Mohamed Belkebir|M|
+AZS|Samana||República Dominicana|Samaná El Catey|M|
+BAL|Batman||Turquia|Batman|M|
+BAR|Qionghai (Basuo)||China|Qionghai Bo'ao|M|
+BAY|Tăuții-Măgherăuș||Romênia|Maramureș|M|
+BBA|Balmaceda||Chile|Balmaceda|M|
+BBM|Battambang||Camboja|Battambang|M|
+BBN|Bario||Malásia|Bario|M|
+BBO|Berbera||Somália|Berbera|M|
+BBQ|Codrington||Antígua e Barbuda|Burton-Nibbs|M|
+BCA|Baracoa||Cuba|Gustavo Rizo|M|
+BCH|Baucau||Timor-Leste|Baucau|M|
+BCI|Barcaldine|QLD|Austrália|Barcaldine|M|
+BCO|Jinka||Etiópia|Jinka|M|
+BDB|Bundaberg|QLD|Austrália|Bundaberg|M|
+BDH|Bandar Lengeh||Irã|Bandar Lengeh|M|
+BDO|Bandung||Indonésia|Husein Sastranegara|M|
+BDT|Gbadolite||Congo - Kinshasa|Gbadolite|M|
+BDU|Målselv||Noruega|Bardufoss|M|
+BEB|Balivanich, Eilean Siar||Reino Unido|Benbecula|M|
+BED|Bedford|MA|Estados Unidos|Laurence G Hanscom Field|M|
+BEF|Bluefields||Nicarágua|Bluefields|M|
+BEJ|Tanjung Redeb - Borneo Island||Indonésia|Kalimarau|M|
+BEK|Bareilly||Índia|Bareilly Air Force Station|M|
+BET|Bethel|AK|Estados Unidos|Bethel|M|
+BEU|Bedourie|QLD|Austrália|Bedourie|M|
+BFD|Bradford|PA|Estados Unidos|Bradford|M|
+BFF|Scottsbluff|NE|Estados Unidos|Western Neb. Rgnl/William B. Heilig|M|
+BFI|Seattle|WA|Estados Unidos|King County International Airport - Boeing Field|M|
+BFJ|Bijie||China|Bijie Feixiong|M|
+BFL|Bakersfield|CA|Estados Unidos|Meadows Field|M|
+BFV|Buriram||Tailândia|Buri Ram|M|
+BFY|Bengbu||China|Bengbu Tenghu|M|
+BGA|Bucaramanga||Colômbia|Palonegro|M|
+BGC|Bragança||Portugal|Bragança|M|
+BGG|Bingöl||Turquia|Bingöl|M|
+BGM|Binghamton|NY|Estados Unidos|Greater Binghamton/Edwin A Link field|M|
+BGR|Bangor|ME|Estados Unidos|Bangor|M|
+BHB|Bar Harbor|ME|Estados Unidos|Hancock County-Bar Harbor|M|
+BHD|Belfast||Reino Unido|George Best Belfast City|M|
+BHE|Blenheim||Nova Zelândia|Woodbourne|M|
+BHH|Bisha||Arábia Saudita|Bisha|M|
+BHI|Bahía Blanca||Argentina|Comandante Espora|M|
+BHJ|Bhuj||Índia|Bhuj|M|
+BHQ|Broken Hill|NSW|Austrália|Broken Hill|M|
+BHS|Bathurst|NSW|Austrália|Bathurst|M|
+BHU|Bhavnagar||Índia|Bhavnagar|M|
+BHV|Bahawalpur||Paquistão|Bahawalpur|M|
+BHY|Beihai||China|Beihai Fucheng|M|
+BIH|Bishop|CA|Estados Unidos|Eastern Sierra|M|
+BIK|Biak||Indonésia|Frans Kaisiepo|M|
+BIL|Billings|MT|Estados Unidos|Billings Logan|M|
+BIM|South Bimini||Bahamas|South Bimini|M|
+BIQ|Biarritz||França|Biarritz Pays Basque airport|M|
+BIR|Biratnagar||Nepal|Biratnagar|M|
+BIS|Bismarck|ND|Estados Unidos|Bismarck Municipal|M|
+BJB|Bojnord||Irã|Bojnord|M|
+BJF|Båtsfjord||Noruega|Båtsfjord|M|
+BJR|Bahir Dar||Etiópia|Bahir Dar|M|
+BJZ|Badajoz||Espanha|Badajoz|M|
+BKG|Branson|MO|Estados Unidos|Branson|M|
+BKN|Balkanabat||Turcomenistão|Balkanabat|M|
+BKQ|Blackall|QLD|Austrália|Blackall|M|
+BKS|Bengkulu||Indonésia|Fatmawati Soekarno|M|
+BKW|Beaver|WV|Estados Unidos|Raleigh County Memorial|M|
+BLB|Panamá City||Panamá|Panamá Pacífico|M|
+BLD|Boulder City|NV|Estados Unidos|Boulder City Municipal|M|
+BLE|Borlange||Suécia|Dala|M|
+BLI|Bellingham|WA|Estados Unidos|Bellingham|M|
+BLV|Belleville|IL|Estados Unidos|Scott AFB/Midamerica|M|
+BMA|Estocolmo||Suécia|Stockholm-Bromma|M|Stockholm
+BMI|Bloomington/Normal|IL|Estados Unidos|Central Illinois Regional Airport at Bloomington-Normal|M|
+BMU|Bima||Indonésia|Sultan Muhammad Salahuddin|M|
+BMV|Buon Ma Thuot||Vietnã|Buon Ma Thuot|M|
+BMW|Bordj Badji Mokhtar||Argélia|Bordj Badji Mokhtar|M|
+BNI|Benin||Nigéria|Benin|M|
+BNK|Ballina|NSW|Austrália|Ballina Byron Gateway|M|
+BNN|Brønnøy||Noruega|Brønnøysund Airport, Brønnøy|M|
+BNS|Barinas||Venezuela|Barinas|M|
+BOB|Motu Mute||Polinésia Francesa|Bora Bora|M|
+BOC|Isla Colón||Panamá|Bocas del Toro "Isla Colón"|M|
+BOH|Bournemouth||Reino Unido|Bournemouth|M|
+BOR|Ton Phueng||Laos|Bokeo|M|
+BPE|Qinhuangdao (Changli)||China|Qinhuangdao Beidaihe|M|
+BPL|Bole||China|Bole Alashankou|M|
+BPT|Beaumont/Port Arthur|TX|Estados Unidos|Jack Brooks|M|
+BPX|Bangda||China|Qamdo Bangda|M|
+BPY|Besalampy||Madagascar|Besalampy|M|
+BQK|Brunswick|GA|Estados Unidos|Brunswick Golden Isles|M|
+BQL|Boulia Airport|QLD|Austrália|Boulia|M|
+BQN|Aguadilla||Porto Rico|Rafael Hernández|M|
+BQS|Blagoveschensk||Rússia|Ignatyevo|M|
+BQU|Bequia||São Vicente e Granadinas|J F Mitchell|M|
+BRD|Brainerd|MN|Estados Unidos|Brainerd Lakes|M|
+BRK|Bourke Airport|NSW|Austrália|Bourke|M|
+BRL|Burlington|IA|Estados Unidos|Southeast Iowa|M|
+BRN|Bern||Suíça|Bern|M|
+BRO|Brownsville|TX|Estados Unidos|Brownsville South Padre Island|M|
+BRQ|Brno||Tchéquia|Brno-Tuřany|M|
+BRR|Eoligarry, Eilean Siar||Reino Unido|Barra|M|
+BRW|Utqiaġvik|AK|Estados Unidos|Wiley Post Will Rogers Memorial|M|
+BRX|Barahona||República Dominicana|Maria Montez|M|
+BSC|Bahía Solano||Colômbia|José Celestino Mutis|M|
+BSD|Baoshan (Longyang)||China|Baoshan Yunrui|M|
+BSO|Basco||Filipinas|Basco|M|
+BTC|Batticaloa||Sri Lanka|Batticaloa|M|
+BTI|Barter Island|AK|Estados Unidos|Barter Island Long Range Radar Station|M|
+BTK|Bratsk||Rússia|Bratsk|M|
+BTM|Butte|MT|Estados Unidos|Bert Mooney|M|
+BTR|Baton Rouge|LA|Estados Unidos|Baton Rouge Metropolitan|M|
+BTU|Bintulu||Malásia|Bintulu|M|
+BTV|Burlington|VT|Estados Unidos|Patrick Leahy Burlington|M|
+BUA|Buka Island||Papua-Nova Guiné|Buka|M|
+BUN|Buenaventura||Colômbia|Gerardo Tobar López|M|
+BUX|Bunia||Congo - Kinshasa|Bunia|M|
+BUZ|Bushehr||Irã|Bushehr|M|
+BVE|Brive||França|Brive Souillac airport|M|
+BVG|Berlevåg||Noruega|Berlevåg|M|
+BVH|Vilhena|RO|Brasil|Brigadeiro Camarão|M|
+BVI|Birdsville Airport|QLD|Austrália|Birdsville|M|
+BVJ|Bovanenkovo||Rússia|Bovanenkovo|M|
+BWK|Gornji Humac||Croácia|Brač|M|
+BWO|Balakovo||Rússia|Balakovo|M|
+BWT|Burnie|TAS|Austrália|Wynyard|M|
+BXH|Balkhash||Cazaquistão|Balkhash|M|
+BXR|Bam||Irã|Bam|M|
+BXU|Butuan||Filipinas|Bancasi|M|
+BYK|Bouaké||Costa do Marfim|Bouaké|M|
+BYM|Bayamo||Cuba|Carlos Manuel de Cespedes|M|
+BYN|Bayankhongor||Mongólia|Bayankhongor|M|
+BZG|Bydgoszcz||Polônia|Ignacy Jan Paderewski Bydgoszcz|M|
+BZI|Balıkesir||Turquia|Balıkesir|M|
+BZL|Barisal||Bangladesh|Barisal|M|
+BZN|Bozeman|MT|Estados Unidos|Bozeman Yellowstone|M|
+BZO|Bolzano (BZ)||Itália|Bolzano|M|
+BZR|Béziers||França|Béziers Vias airport|M|
+BZX|Bazhong||China|Bazhong Enyang|M|
+CAB|Cabinda||Angola|Cabinda|M|
+CAC|Cascavel|PR|Brasil|Coronel Adalberto Mendes da Silva|M|
+CAE|Columbia|SC|Estados Unidos|Columbia Metropolitan|M|
+CAH|Ca Mau City||Vietnã|Cà Mau|M|
+CAJ|Canaima||Venezuela|Canaima|M|
+CAK|Akron|OH|Estados Unidos|Akron Canton|M|
+CAL|Campbeltown||Reino Unido|Campbeltown|M|
+CAT|Cascais||Portugal|Cascais|M|
+CAW|Campos dos Goytacazes|RJ|Brasil|Bartolomeu Lisandro|M|
+CAZ|Cobar Airport|NSW|Austrália|Cobar|M|
+CBH|Béchar||Argélia|Béchar Boudghene Ben Ali Lotfi|M|
+CBO|Datu Odin Sinsuat||Filipinas|Cotabato (Awang)|M|
+CBQ|Calabar||Nigéria|Margaret Ekpo|M|
+CBR|Canberra|ACT|Austrália|Canberra|M|
+CBT|Catumbela||Angola|Catumbela|M|
+CCC|Cayo Coco||Cuba|Jardines Del Rey|M|
+CCE|New Cairo||Egito|Capital|M|
+CCF|Carcassonne||França|Carcassonne Salvaza|M|
+CCR|Concord|CA|Estados Unidos|Buchanan Field|M|
+CCZ|Chub Cay||Bahamas|Chub Cay|M|
+CDB|Cold Bay|AK|Estados Unidos|Cold Bay|M|
+CDC|Cedar City|UT|Estados Unidos|Cedar City|M|
+CDE|Chengde||China|Chengde Puning|M|
+CDP|Kadapa||Índia|Kadapa|M|
+CDR|Chadron|NE|Estados Unidos|Chadron Municipal|M|
+CDT|Castellón de la Plana||Espanha|Castellón-Costa Azahar|M|
+CDV|Cordova|AK|Estados Unidos|Merle K (Mudhole) Smith|M|
+CEC|Crescent City|CA|Estados Unidos|Jack Mc Namara Field|M|
+CED|Ceduna Airport|SA|Austrália|Ceduna|M|
+CEE|Cherepovets||Rússia|Cherepovets|M|
+CEN|Ciudad Obregón|SON|México|Ciudad Obregón|M|
+CEZ|Cortez|CO|Estados Unidos|Cortez Municipal|M|
+CFG|Cienfuegos||Cuba|Jaime Gonzalez|M|
+CFN|Donegal||Irlanda|Donegal|M|
+CFR|Caen||França|Caen Carpiquet airport|M|
+CFS|Coffs Harbour|NSW|Austrália|Coffs Harbour|M|
+CGD|Changde (Dingcheng)||China|Changde Taohuayuan|M|
+CGI|Cape Girardeau|MO|Estados Unidos|Cape Girardeau|M|
+CGM|Mambajao||Filipinas|Camiguin|M|
+CGR|Campo Grande|MS|Brasil|Campo Grande|M|
+CHA|Chattanooga|TN|Estados Unidos|Chattanooga Metropolitan Airport (Lovell Field)|M|
+CHG|Shuangta, Chaoyang||China|Chaoyang|M|
+CHH|Chachapoyas||Peru|Chachapoyas|M|
+CHM|Chimbote||Peru|FAP Lieutenant Jaime Andres de Montreuil Morales|M|
+CHO|Charlottesville|VA|Estados Unidos|Charlottesville Albemarle|M|
+CHT|Te One||Nova Zelândia|Inia William Tuuta Memorial|M|
+CHX|Changuinola||Panamá|Changuinola Captain Manuel Niño|M|
+CID|Cedar Rapids|IA|Estados Unidos|The Eastern Iowa|M|
+CIF|Chifeng||China|Chifeng Yulong|M|
+CIJ|Cobija||Bolívia|Capitán Aníbal Arab|M|
+CIU|Kincheloe|MI|Estados Unidos|Chippewa County|M|
+CIW|Canouan||São Vicente e Granadinas|Canouan|M|
+CIY|Comiso||Itália|Comiso|M|
+CJA|Cajamarca||Peru|Mayor General FAP Armando Revoredo Iglesias|M|
+CJC|Calama||Chile|El Loa|M|
+CJL|Chitral||Paquistão|Chitral|M|
+CJM|Chumphon||Tailândia|Chumphon|M|
+CKB|Bridgeport|WV|Estados Unidos|North Central West Virginia|M|
+CKH|Chokurdah||Rússia|Chokurdakh|M|
+CKS|Parauapebas|PA|Brasil|Carajás|M|
+CKZ|Çanakkale||Turquia|Çanakkale|M|
+CLD|Carlsbad|CA|Estados Unidos|McClellan-Palomar|M|
+CLL|College Station|TX|Estados Unidos|Easterwood Field|M|
+CLQ|Colima|COL|México|Licenciado Miguel de la Madrid|M|
+CLY|Calvi||França|Calvi Sainte Catherine|M|
+CMA|Cunnamulla Airport|QLD|Austrália|Cunnamulla|M|
+CME|Ciudad del Carmen|CAM|México|Ciudad del Carmen|M|
+CMF|Chambéry||França|Chambéry Aix les Bains airport|M|
+CMG|Corumbá|MS|Brasil|Corumbá|M|
+CMI|Savoy|IL|Estados Unidos|University of Illinois Willard|M|
+CMU|Kundiawa||Papua-Nova Guiné|Chimbu|M|
+CMX|Hancock|MI|Estados Unidos|Houghton County Memorial|M|
+CNB|Coonamble Airport|NSW|Austrália|Coonamble|M|
+CNJ|Cloncurry|QLD|Austrália|Cloncurry|M|
+CNM|Carlsbad|NM|Estados Unidos|Cavern City Air Terminal|M|
+CNP|Neerlerit Inaat||Groenlândia|Neerlerit Inaat|M|
+CNQ|Corrientes||Argentina|Corrientes|M|
+CNY|Moab|UT|Estados Unidos|Canyonlands|M|
+COD|Cody|WY|Estados Unidos|Yellowstone|M|
+COQ|Choibalsan Airport||Mongólia|Choibalsan|M|
+COU|Columbia|MO|Estados Unidos|Columbia|M|
+CPC|Chapelco/San Martin de los Andes||Argentina|Aviador C. Campos|M|
+CPD|Coober Pedy|SA|Austrália|Coober Pedy|M|
+CPE|Campeche|CAM|México|Ingeniero Alberto Acuña Ongay|M|
+CPO|Copiapo||Chile|Desierto de Atacama|M|
+CPR|Casper|WY|Estados Unidos|Casper-Natrona County|M|
+CPV|Campina Grande|PB|Brasil|Presidente João Suassuna|M|
+CPX|Culebra||Porto Rico|Benjamin Rivera Noriega|M|
+CQW|Wulong||China|Chongqing Xiannüshan|M|
+CRI|Colonel Hill||Bahamas|Colonel Hill|M|
+CRM|Catarman||Filipinas|Catarman|M|
+CRP|Corpus Christi|TX|Estados Unidos|Corpus Christi|M|
+CRV|Isola di Capo Rizzuto (KR)||Itália|Crotone Sant'Anna Pythagoras|M|
+CRW|Charleston|WV|Estados Unidos|Yeager|M|
+CSG|Columbus|GA|Estados Unidos|Columbus|M|
+CSK|Cap Skirring||Senegal|Cap Skirring|M|
+CSW|Cabo San Lucas|BCS|México|Cabo San Lucas|M|
+CSY|Cheboksary||Rússia|Cheboksary|M|
+CTC|Catamarca||Argentina|Coronel Felipe Varela|M|
+CTD|Chitré||Panamá|Alonso Valderrama|M|
+CTL|Charleville|QLD|Austrália|Charleville|M|
+CTM|Chetumal|ROO|México|Chetumal|M|
+CTN|Cooktown Airport|QLD|Austrália|Cooktown|M|
+CUC|Cúcuta||Colômbia|Camilo Daza|M|
+CUE|Cuenca||Equador|Mariscal Lamar|M|
+CUF|Levaldigi (CN)||Itália|Cuneo|M|
+CUK|Caye Caulker||Belize|Caye Caulker|M|
+CUM|Cumaná||Venezuela|Antonio José de Sucre|M|
+CUP|Carúpano||Venezuela|General Francisco Bermúdez|M|
+CUQ|Coen|QLD|Austrália|Coen|M|
+CVM|Ciudad Victoria|TAM|México|General Pedro Jose Mendez|M|
+CVN|Clovis|NM|Estados Unidos|Clovis Municipal|M|
+CVQ|Carnarvon|WA|Austrália|Carnarvon|M|
+CWA|Mosinee|WI|Estados Unidos|Central Wisconsin|M|
+CWJ|Lincang (Cangyuan)||China|Cangyuan Washan|M|
+CXB|Cox's Bazar||Bangladesh|Cox's Bazar|M|
+CXJ|Caxias do Sul|RS|Brasil|Hugo Cantergiani|M|
+CXP|Cilacap||Indonésia|Tunggul Wulung|M|
+CYA|Les Cayes||Haiti|Antoine-Simon|M|
+CYB|West End||Ilhas Cayman|Charles Kirkconnell|M|
+CYC|Caye Chapel||Belize|Caye Chapel|M|
+CYI|Shuishang||Taiwan|Chiayi|M|
+CYO|Cayo Largo del Sur||Cuba|Vilo Acuña|M|
+CYP|Calbayog City||Filipinas|Calbayog|M|
+CYS|Cheyenne|WY|Estados Unidos|Cheyenne Regional Jerry Olson Field|M|
+CYX|Cherskiy||Rússia|Cherskiy|M|
+CYZ|Cauayan City||Filipinas|Cauayan|M|
+CZE|Coro||Venezuela|José Leonardo Chirinos|M|
+CZH|Corozal||Belize|Corozal|M|
+CZS|Cruzeiro do Sul|AC|Brasil|Cruzeiro do Sul|M|
+CZU|Corozal||Colômbia|Las Brujas|M|
+CZX|Changzhou||China|Changzhou Benniu|M|
+DAB|Daytona Beach|FL|Estados Unidos|Daytona Beach|M|
+DAU|Daru||Papua-Nova Guiné|Daru|M|
+DAV|David||Panamá|Enrique Malek|M|
+DAY|Dayton|OH|Estados Unidos|James M. Cox Dayton|M|
+DBC|Baicheng||China|Baicheng Chang'an|M|
+DBO|Dubbo|NSW|Austrália|Dubbo City|M|
+DBQ|Dubuque|IA|Estados Unidos|Dubuque|M|
+DBR|Darbhanga||Índia|Darbhanga|M|
+DCF|Canefield||Dominica|Canefield|M|
+DCM|Castres||França|Castres Mazamet|M|
+DCY|Garzê (Daocheng)||China|Daocheng Yading|M|
+DDC|Dodge City|KS|Estados Unidos|Dodge City|M|
+DDG|Dandong (Zhenxing)||China|Dandong Langtou|M|
+DDR|Xigazê (Dingri)||China|Shigatse Tingri|M|
+DEA|Dera Ghazi Khan||Paquistão|Dera Ghazi Khan|M|
+DEC|Decatur|IL|Estados Unidos|Decatur|M|
+DED|Dehradun (Jauligrant)||Índia|Dehradun Jolly Grant|M|
+DEF|Dezful||Irã|Dezful|M|
+DGA|Dangriga||Belize|Dangriga|M|
+DGO|Durango|DUR|México|General Guadalupe Victoria|M|
+DGT|Dumaguete City||Filipinas|Sibulan|M|
+DHM|Kangra||Índia|Kangra|M|
+DHN|Dothan|AL|Estados Unidos|Dothan|M|
+DHX|Kediri||Indonésia|Dhoho|M|
+DIB|Dibrugarh||Índia|Dibrugarh|M|
+DIE|Antisiranana||Madagascar|Arrachart|M|
+DIG|Diqing (Shangri-La)||China|Diqing Shangri-La|M|
+DIK|Dickinson|ND|Estados Unidos|Dickinson Theodore Roosevelt|M|
+DIN|Dien Bien Phu||Vietnã|Dien Bien Phu|M|
+DIY|Diyarbakır||Turquia|Diyarbakır|M|
+DKA|Katsina||Nigéria|Umaru Musa Yar'adua|M|
+DLE|Dole||França|Dole Tavaux|M|
+DLG|Dillingham|AK|Estados Unidos|Dillingham|M|
+DLH|Duluth|MN|Estados Unidos|Duluth|M|
+DLI|Da Lat||Vietnã|Lien Khuong|M|
+DLU|Dali (Xiaguan)||China|Dali Fengyi|M|
+DLZ|Dalanzadgad||Mongólia|Dalanzadgad|M|
+DMU|Dimapur||Índia|Dimapur|M|
+DND|Dundee||Reino Unido|Dundee|M|
+DNZ|Denizli||Turquia|Çardak|M|
+DOD|Dodoma||Tanzânia|Dodoma|M|
+DOG|Dongola||Sudão|Dongola|M|
+DOL|Deauville||França|Deauville Normandie airport|M|
+DOM|Marigot||Dominica|Douglas-Charles|M|
+DOV|Dover|DE|Estados Unidos|Dover Civil Air Terminal/Dover Air Force Base|M|
+DOY|Dongying (Kenli)||China|Dongying Shengli|M|
+DPL|Dipolog||Filipinas|Dipolog|M|
+DPO|Devonport|TAS|Austrália|Devonport|M|
+DRG|Deering|AK|Estados Unidos|Deering|M|
+DRO|Durango|CO|Estados Unidos|Durango La Plata County|M|
+DSI|Destin|FL|Estados Unidos|Destin Executive|M|
+DSO|Sŏndŏng-ni||Coreia do Norte|Sondok|M|
+DTU|Heihe||China|Wudalianchi Dedu|M|
+DUD|Dunedin||Nova Zelândia|Dunedin|M|
+DUE|Chitato||Angola|Dundo|M|
+DUJ|Dubois|PA|Estados Unidos|DuBois|M|
+DUM|Dumai||Indonésia|Pinang Kampai|M|
+DUT|Unalaska|AK|Estados Unidos|Tom Madsen (Dutch Harbor)|M|
+DVL|Devils Lake|ND|Estados Unidos|Devils Lake|M|
+DWD|Dawadmi||Arábia Saudita|Dawadmi Domestic|M|
+DYR|Anadyr||Rússia|Ugolny Yuri Ryktheu|M|
+DZH|Dazhou (Dachuan)||China|Dazhou Jinya|M|
+EAM|Najran||Arábia Saudita|Najran Domestic|M|
+EAR|Kearney|NE|Estados Unidos|Kearney|M|
+EAS|Hondarribia||Espanha|San Sebastián|M|
+EAT|Wenatchee|WA|Estados Unidos|Pangborn Memorial|M|
+EAU|Eau Claire|WI|Estados Unidos|Chippewa Valley|M|
+EBA|Campo nell'Elba (LI)||Itália|Marina di Campo|M|
+EBD|El-Obeid||Sudão|El-Obeid|M|
+EBJ|Esbjerg||Dinamarca|Esbjerg|M|
+ECP|Panama City Beach|FL|Estados Unidos|Northwest Florida Beaches|M|
+EGC|Bergerac||França|Bergerac Dordogne-Périgord airport|M|
+EGE|Eagle|CO|Estados Unidos|Eagle County|M|
+EGS|Egilsstaðir||Islândia|Egilsstaðir|M|
+EGX|Egegik|AK|Estados Unidos|Egegik|M|
+EIE|Yeniseysk||Rússia|Yeniseysk|M|
+EJA|Barrancabermeja||Colômbia|Yariguíes|M|
+EJH|Al Wajh||Arábia Saudita|Al Wajh Domestic|M|
+EKO|Elko|NV|Estados Unidos|Elko|M|
+ELC|Elcho Island|NT|Austrália|Elcho Island|M|
+ELD|El Dorado|AR|Estados Unidos|South Arkansas Regional Airport at Goodwin Field|M|
+ELF|El Fasher||Sudão|El Fasher|M|
+ELG|El Menia||Argélia|El Golea|M|
+ELH|North Eleuthera||Bahamas|North Eleuthera|M|
+ELM|Elmira/Corning|NY|Estados Unidos|Elmira Corning|M|
+ELU|Guemar||Argélia|Guemar Airport - مطار قمار بالوادي|M|
+EMD|Emerald|QLD|Austrália|Emerald|M|
+EMK|Emmonak|AK|Estados Unidos|Emmonak|M|
+ENA|Kenai|AK|Estados Unidos|Kenai Municipal|M|
+ENF|Enontekio||Finlândia|Enontekio|M|
+ENH|Enshi (Enshi)||China|Enshi Xujiaping|M|
+ENY|Yan'an (Baota)||China|Yan'an Nanniwan|M|
+EOH|Medellín||Colômbia|Enrique Olaya Herrera|M|
+EOI|Eday||Reino Unido|Eday|M|
+EPR|Esperance|WA|Austrália|Esperance|M|
+EPU|Pärnu||Estônia|Pärnu|M|
+EQS|Esquel||Argentina|Esquel Brigadier Antonio Parodi|M|
+ERC|Erzincan||Turquia|Erzincan|M|
+ERH|Errachidia||Marrocos|Moulay Ali Cherif|M|
+ERI|Erie|PA|Estados Unidos|Erie International Tom Ridge Field|M|
+ERL|Erenhot||China|Erenhot Saiwusu|M|
+ERS|Windhoek||Namíbia|Eros|M|
+ERZ|Erzurum||Turquia|Erzurum|M|
+ESC|Escanaba|MI|Estados Unidos|Delta County|M|
+ESD|Eastsound|WA|Estados Unidos|Orcas Island|M|
+ESL|Elista||Rússia|Elista|M|
+ESR|El Salvador||Chile|Ricardo García Posada|M|
+ESU|Essaouira||Marrocos|Essaouira-Mogador|M|
+ETR|Santa Rosa||Equador|Santa Rosa - Artillery Colonel Victor Larrea|M|
+ETZ|Goin||França|Metz-Nancy-Lorraine|M|
+EUG|Eugene|OR|Estados Unidos|Eugene|M|
+EUX|Oranjestad||Países Baixos Caribenhos|F. D. Roosevelt|M|
+EVV|Evansville|IN|Estados Unidos|Evansville|M|
+EWB|New Bedford|MA|Estados Unidos|New Bedford|M|
+EWN|New Bern|NC|Estados Unidos|Coastal Carolina|M|
+EXT|Exeter, Devon||Reino Unido|Exeter|M|
+EYK|Beloyarskiy Airport||Rússia|Beloyarskiy|M|
+EYP|Yopal||Colômbia|El Alcaravan - Yopal|M|
+EYW|Key West|FL|Estados Unidos|Key West|M|
+EZS|Elazığ||Turquia|Elazığ|M|
+FAI|Fairbanks|AK|Estados Unidos|Fairbanks|M|
+FAR|Fargo|ND|Estados Unidos|Hector|M|
+FAV|Fakarava Airport||Polinésia Francesa|Fakarava|M|
+FAY|Fayetteville|NC|Estados Unidos|Fayetteville Regional Airport - Grannis Field|M|
+FCA|Kalispell|MT|Estados Unidos|Glacier Park|M|
+FCN|Wurster Nordseeküste||Alemanha|Sea-Airport Cuxhaven/Nordholz / Nordholz Naval Airbase|M|
+FDU|Bandundu||Congo - Kinshasa|Bandundu|M|
+FEG|Fergana||Uzbequistão|Fergana|M|
+FEN|Fernando de Noronha|PE|Brasil|Fernando de Noronha|M|
+FGU|Fangatau||Polinésia Francesa|Fangatau|M|
+FIZ|Fitzroy Crossing Airport|WA|Austrália|Fitzroy Crossing|M|
+FKQ|Fakfak||Indonésia|Fakfak|M|
+FKS|Sukagawa||Japão|Fukushima|M|
+FLA|Florencia||Colômbia|Gustavo Artunduaga Paredes|M|
+FLG|Flagstaff|AZ|Estados Unidos|Flagstaff Pulliam|M|
+FLO|Florença|SC|Estados Unidos|Florence|M|Florence
+FLW|Santa Cruz das Flores||Portugal|Flores|M|
+FLZ|Sibolga (Pinangsori)||Indonésia|Dr. Ferdinand Lumban Tobing|M|
+FMA|Formosa||Argentina|Formosa|M|
+FMI|Kalemie||Congo - Kinshasa|Kalemie|M|
+FNI|Nîmes/Garons||França|Nîmes-Arles-Camargue|M|
+FNT|Flint|MI|Estados Unidos|Bishop|M|
+FOD|Fort Dodge|IA|Estados Unidos|Fort Dodge|M|
+FOG|Foggia (FG)||Itália|Foggia Gino Lisa|M|
+FON|La Fortuna||Costa Rica|La Fortuna Arenal|M|
+FRD|Friday Harbor|WA|Estados Unidos|Friday Harbor|M|
+FRL|Forlì (FC)||Itália|Forlì-Luigi Ridolfi|M|
+FRO|Florø||Noruega|Florø|M|
+FRS|San Benito||Guatemala|Mundo Maya|M|
+FSD|Sioux Falls|SD|Estados Unidos|Sioux Falls|M|
+FSM|Fort Smith|AR|Estados Unidos|Fort Smith|M|
+FSP|Saint-Pierre||São Pedro e Miquelão|Saint-Pierre Pointe-Blanche|M|
+FTE|El Calafate||Argentina|El Calafate - Commander Armando Tola|M|
+FTU|Tôlanaro||Madagascar|Tôlanaro|M|
+FTW|Fort Worth|TX|Estados Unidos|Fort Worth Meacham|M|
+FUG|Yingzhou, Fuyang||China|Fuyang Xiguan|M|
+FUJ|Goto||Japão|Fukue|M|
+FUN|Funafuti||Tuvalu|Funafuti|M|
+FUO|Foshan (Nanhai)||China|Foshan Shadi|M|
+FWA|Fort Wayne|IN|Estados Unidos|Fort Wayne|M|
+FYJ|Fuyuan||China|Fuyuan Dongji|M|
+FYN|Fuyun||China|Fuyun Koktokay|M|
+FYU|Fort Yukon|AK|Estados Unidos|Fort Yukon|M|
+GAJ|Higashine||Japão|Yamagata|M|
+GAL|Galena|AK|Estados Unidos|Edward G. Pitka Sr|M|
+GAM|Gambell|AK|Estados Unidos|Gambell|M|
+GAQ|Gao||Mali|Gao|M|
+GAY|Gaya||Índia|Gaya|M|
+GBB|Gabala||Azerbaijão|Gabala|M|
+GBJ|Grand-Bourg||Guadalupe|Marie-Galante|M|
+GCC|Gillette|WY|Estados Unidos|Northeast Wyoming|M|
+GCH|Gachsaran||Irã|Gachsaran|M|
+GCI|Saint Peter Port||Guernsey|Guernsey|M|
+GCK|Garden City|KS|Estados Unidos|Garden City|M|
+GCN|Grand Canyon - Tusayan|AZ|Estados Unidos|Grand Canyon National Park|M|
+GDB|Gondia||Índia|Gondia|M|
+GDE|Gode||Etiópia|Gode|M|
+GDQ|Azezo||Etiópia|Gondar|M|
+GDT|Cockburn Town||Ilhas Turcas e Caicos|JAGS McCartney|M|
+GDV|Glendive|MT|Estados Unidos|Dawson Community|M|
+GDX|Magadan||Rússia|Sokol|M|
+GDZ|Gelendzhik||Rússia|Gelendzhik|M|
+GEA|Nouméa||Nova Caledônia|Nouméa Magenta|M|
+GEL|Santo Ângelo|RS|Brasil|Santo Ângelo|M|
+GEM|Mengomeyén||Guiné Equatorial|President Obiang Nguema|M|
+GER|Nueva Gerona||Cuba|Rafael Cabrera|M|
+GET|Moonyoonooka|WA|Austrália|Geraldton|M|
+GEV|Gällivare||Suécia|Gällivare|M|
+GFF|Griffith|NSW|Austrália|Griffith|M|
+GFK|Grand Forks|ND|Estados Unidos|Grand Forks|M|
+GGG|Longview|TX|Estados Unidos|East Texas|M|
+GGT|Moss Town||Bahamas|Exuma|M|
+GGW|Glasgow|MT|Estados Unidos|Glasgow Valley County Airport Wokal Field|M|
+GHA|El Atteuf||Argélia|Noumérat - Moufdi Zakaria|M|
+GHB|Governor's Harbour||Bahamas|Governor's Harbour|M|
+GID|Gitega||Burundi|Gitega|M|
+GIL|Gilgit||Paquistão|Gilgit|M|
+GIS|Gisborne||Nova Zelândia|Gisborne|M|
+GIZ|Jizan||Arábia Saudita|Jizan Regional Airport / King Abdullah bin Abdulaziz|M|
+GJA|Guanaja||Honduras|La Laguna|M|
+GJT|Grand Junction|CO|Estados Unidos|Grand Junction|M|
+GKA|Goronka||Papua-Nova Guiné|Goroka|M|
+GKN|Gulkana|AK|Estados Unidos|Gulkana|M|
+GLF|Golfito||Costa Rica|Golfito|M|
+GLH|Greenville|MS|Estados Unidos|Mid Delta|M|
+GLT|Gladstone|QLD|Austrália|Gladstone|M|
+GMA|Gemena||Congo - Kinshasa|Gemena|M|
+GMB|Gambela||Etiópia|Gambela|M|
+GME|Gomel||Bielorrússia|Gomel|M|
+GMO|Gombe||Nigéria|Gombe Lawanti|M|
+GMQ|Golog (Maqên)||China|Golog Maqên|M|
+GMR|Totegegie Airport||Polinésia Francesa|Totegegie|M|
+GNB|Grenoble||França|Grenoble Alpes Isère|M|
+GNS|Gunungsitoli||Indonésia|Binaka|M|
+GNV|Gainesville|FL|Estados Unidos|Gainesville|M|
+GOP|Gorakhpur||Índia|Gorakhpur|M|
+GOQ|Golmud||China|Golmud|M|
+GOV|Nhulunbuy|NT|Austrália|Gove|M|
+GPA|Patras||Grécia|Patras Araxos Agamemnon|M|
+GPI|Guapi||Colômbia|Guapi|M|
+GPS|Isla Baltra||Equador|Seymour Galapagos Ecological|M|
+GPT|Gulfport|MS|Estados Unidos|Gulfport Biloxi|M|
+GRB|Green Bay|WI|Estados Unidos|Austin Straubel|M|
+GRI|Grand Island|NE|Estados Unidos|Central Nebraska|M|
+GRK|Fort Cavazos|TX|Estados Unidos|Killeen Regional Airport / Robert Gray Army Airfield|M|
+GRW|Santa Cruz da Graciosa||Portugal|Graciosa|M|
+GRX|Granada||Espanha|F.G.L. Airport Granada-Jaén|M|
+GRY|Grímsey/Sandvík||Islândia|Grímsey|M|
+GSP|Greenville/Greer/Spartanburg|SC|Estados Unidos|Greenville-Spartanburg|M|
+GST|Gustavus|AK|Estados Unidos|Gustavus|M|
+GTE|Groote Eylandt|NT|Austrália|Groote Eylandt|M|
+GTF|Great Falls|MT|Estados Unidos|Great Falls|M|
+GTR|Columbus/W Point/Starkville|MS|Estados Unidos|Golden Triangle|M|
+GUC|Gunnison|CO|Estados Unidos|Gunnison Crested Butte|M|
+GUP|Gallup|NM|Estados Unidos|Gallup Municipal|M|
+GUR|Gurney||Papua-Nova Guiné|Gurney|M|
+GVR|Governador Valadares|MG|Brasil|Coronel Altino Machado|M|
+GWL|Gwalior||Índia|Gwalior|M|
+GWT|Sylt||Alemanha|Westerland Sylt|M|
+GXG|Negage||Angola|Negage|M|
+GXH|Gannan (Xiahe)||China|Gannan Xiahe|M|
+GYA|Guayaramerín||Bolívia|Guayaramerín|M|
+GYM|Guaymas|SON|México|General José María Yáñez|M|
+GYS|Guangyuan (Lizhou)||China|Guangyuan Panlong|M|
+GYU|Guyuan (Yuanzhou)||China|Guyuan Liupanshan|M|
+GYY|Gary|IN|Estados Unidos|Gary/Chicago|M|
+GZP|Gazipaşa||Turquia|Gazipaşa-Alanya|M|
+HAC|Hachijojima||Japão|Hachijojima|M|
+HAD|Halmstad||Suécia|Halmstad|M|
+HAH|Moroni||Comores|Prince Said Ibrahim|M|
+HAU|Karmøy||Noruega|Haugesund Airport, Karmøy|M|
+HBX|Hubballi||Índia|Hubballi|M|
+HCJ|Hechi (Jinchengjiang)||China|Hechi Jinchengjiang|M|
+HCR|Holy Cross|AK|Estados Unidos|Holy Cross|M|
+HCZ|Chenzhou||China|Chenzhou Beihu|M|
+HDF|Zirchow||Alemanha|Heringsdorf|M|
+HDG|Handan||China|Handan|M|
+HDM|Hamadan||Irã|Hamadan|M|
+HDN|Hayden|CO|Estados Unidos|Yampa Valley|M|
+HDS|Hoedspruit||África do Sul|Eastgate Airport / Air Force Base Hoedspruit|M|
+HEH|Heho||Mianmar (Birmânia)|Heho|M|
+HEK|Heihe||China|Heihe Aihui|M|
+HFA|Haifa||Israel|Uri Michaeli Haifa|M|
+HFN|Höfn||Islândia|Hornafjörður|M|
+HFT|Hammerfest||Noruega|Hammerfest|M|
+HGI|Hollongi||Índia|Itanagar Donyi Polo Hollongi|M|
+HGN|Mae Hong Son||Tailândia|Mae Hong Son|M|
+HGO|Korhogo||Costa do Marfim|Korhogo|M|
+HGR|Hagerstown|MD|Estados Unidos|Hagerstown Regional Richard A Henson Field|M|
+HGU|Mount Hagen||Papua-Nova Guiné|Mount Hagen Kagamuga|M|
+HHH|Hilton Head Island|SC|Estados Unidos|Hilton Head|M|
+HHQ|Hua Hin||Tailândia|Hua Hin|M|
+HHR|Hawthorne|CA|Estados Unidos|Jack Northrop Field Hawthorne Municipal|M|
+HIB|Hibbing|MN|Estados Unidos|Range|M|
+HID|Horn|QLD|Austrália|Horn Island|M|
+HII|Lake Havasu City|AZ|Estados Unidos|Lake Havasu City|M|
+HIN|Sacheon||Coreia do Sul|Sacheon Airport / Sacheon Air Base|M|
+HJJ|Huaihua||China|Huaihua Zhijiang|M|
+HJR|Khajuraho||Índia|Khajuraho|M|
+HKK|Hokitika Airfield||Nova Zelândia|Hokitika Airfield|M|
+HKN|Kimbe||Papua-Nova Guiné|Hoskins|M|
+HLE|Jamestown||Santa Helena|Saint Helena|M|
+HLN|Helena|MT|Estados Unidos|Helena|M|
+HLZ|Hamilton||Nova Zelândia|Hamilton|M|
+HMA|Khanty-Mansiysk||Rússia|Khanty Mansiysk|M|
+HME|Hassi Messaoud||Argélia|Hassi Messaoud-Oued Irara Krim Belkacem|M|
+HMI|Hami||China|Hami|M|
+HNA|Hanamaki||Japão|Iwate Hanamaki|M|
+HNM|Hana|HI|Estados Unidos|Hana|M|
+HNS|Haines|AK|Estados Unidos|Haines|M|
+HNY|Hengyang||China|Hengyang Nanyue|M|
+HOB|Hobbs|NM|Estados Unidos|Lea County|M|
+HOI|Otepa||Polinésia Francesa|Hao|M|
+HOM|Homer|AK|Estados Unidos|Homer|M|
+HOR|Horta||Portugal|Horta|M|
+HOT|Hot Springs|AR|Estados Unidos|Memorial Field|M|
+HOV|Ørsta||Noruega|Ørsta-Volda Airport, Hovden|M|
+HPA|Lifuka||Tonga|Lifuka Island|M|
+HPG|Shennongjia (Hongping)||China|Shennongjia Hongping|M|
+HPN|White Plains|NY|Estados Unidos|Westchester County|M|
+HQL|Tashikuergan||China|Tashikuergan Hongqilafu|M|
+HRI|Mattala||Sri Lanka|Mattala Rajapaksa|M|
+HRL|Harlingen|TX|Estados Unidos|Valley|M|
+HRO|Harrison|AR|Estados Unidos|Boone County|M|
+HSC|Shaoguan||China|Shaoguan Danxia|M|
+HSL|Huslia|AK|Estados Unidos|Huslia|M|
+HSV|Huntsville|AL|Estados Unidos|Huntsville|M|
+HTG|Khatanga||Rússia|Khatanga|M|
+HTI|Hamilton Island|QLD|Austrália|Hamilton Island|M|
+HTN|Hotan||China|Hotan|M|
+HTS|Huntington|WV|Estados Unidos|Tri-State Airport / Milton J. Ferguson Field|M|
+HTT|Mengnai||China|Huatugou|M|
+HTY|Antakya||Turquia|Hatay|M|
+HUH|Fare||Polinésia Francesa|Huahine-Fare|M|
+HUO|Holingol||China|Holingol Huolinhe|M|
+HUU|Huánuco||Peru|Alferez Fap David Figueroa Fernandini|M|
+HUY|Grimsby, Lincolnshire||Reino Unido|Humberside|M|
+HUZ|Huizhou (Pingtan)||China|Huizhou Pingtan|M|
+HVB|Hervey Bay|QLD|Austrália|Hervey Bay|M|
+HVD|Khovd||Mongólia|Khovd|M|
+HVG|Honningsvåg||Noruega|Honningsvåg Airport, Valan|M|
+HVN|New Haven|CT|Estados Unidos|Tweed New Haven|M|
+HVR|Havre|MT|Estados Unidos|Havre City County|M|
+HXD|Delingha||China|Haixi Delingha|M|
+HYA|Hyannis|MA|Estados Unidos|Cape Cod Gateway|M|
+HYN|Taizhou (Luqiao)||China|Taizhou Luqiao|M|
+HYS|Hays|KS|Estados Unidos|Hays|M|
+HZA|Heze (Dingtao)||China|Heze Mudan|M|
+HZG|Hanzhong (Chenggu)||China|Hanzhong Chenggu|M|
+HZH|Liping||China|Liping|M|
+IAA|Igarka||Rússia|Igarka|M|
+IAG|Niagara Falls|NY|Estados Unidos|Niagara Falls|M|
+IAM|In Aménas||Argélia|Zarzaitine - In Aménas|M|
+IAN|Kiana|AK|Estados Unidos|Bob Baker Memorial|M|
+IBA|Ibadan||Nigéria|Ibadan|M|
+IBE|Ibagué||Colômbia|Perales|M|
+ICT|Wichita|KS|Estados Unidos|Wichita Dwight D. Eisenhower|M|
+IDA|Idaho Falls|ID|Estados Unidos|Idaho Falls|M|
+IEG|Nowe Kramsko||Polônia|Zielona Góra-Babimost|M|
+IFJ|Ísafjörður||Islândia|Ísafjörður|M|
+IGA|Matthew Town||Bahamas|Inagua|M|
+IGD|Iğdır||Turquia|Iğdır|M|
+IGR|Puerto Iguazu||Argentina|Cataratas Del Iguazú|M|
+IGT|Sunzha||Rússia|Magas|M|
+IJK|Izhevsk||Rússia|Izhevsk|M|
+IKG|Karakol||Quirguistão|Karakol|M|
+IKI|Iki||Japão|Iki|M|
+IKS|Tiksi||Rússia|Tiksi|M|
+ILD|Lleida||Espanha|Lleida-Alguaire|M|
+ILG|Wilmington|DE|Estados Unidos|Wilmington|M|
+ILI|Iliamna|AK|Estados Unidos|Iliamna|M|
+ILM|Wilmington|NC|Estados Unidos|Wilmington|M|
+ILP|Île des Pins||Nova Caledônia|Île des Pins|M|
+ILQ|Ilo||Peru|General Jorge Fernandez Maldon|M|
+ILS|San Salvador||El Salvador|Ilopango|M|
+ILY|Isle of Islay, Argyll and Bute||Reino Unido|Islay|M|
+IMP|Imperatriz|MA|Brasil|Prefeito Renato Moreira|M|
+IMT|Kingsford|MI|Estados Unidos|Ford|M|
+INH|Inhambane||Moçambique|Inhambane|M|
+INL|International Falls|MN|Estados Unidos|Falls|M|
+INU|Yaren||Nauru|Nauru|M|
+INV|Inverness, Highland||Reino Unido|Inverness|M|
+INZ|In Salah||Argélia|In Salah|M|
+IOA|Ioannina||Grécia|Ioannina King Pyrrhus|M|
+IOS|Ilhéus|BA|Brasil|Bahia - Jorge Amado|M|
+IPI|Ipiales||Colômbia|San Luis|M|
+IPL|Imperial|CA|Estados Unidos|Imperial County|M|
+IPN|Ipatinga|MG|Brasil|Usiminas|M|
+IPT|Williamsport|PA|Estados Unidos|Williamsport|M|
+IQM|Qiemo||China|Qiemo Yudu|M|
+IQN|Qingyang (Xifeng)||China|Qingyang Xifeng|M|
+IRG|Lockhart River|QLD|Austrália|Lockhart River|M|
+IRJ|La Rioja||Argentina|Capitan V A Almonacid|M|
+IRK|Kirksville|MO|Estados Unidos|Kirksville|M|
+IRP|Isiro||Congo - Kinshasa|Matari|M|
+ISA|Mount Isa|QLD|Austrália|Mount Isa|M|
+ISE|Isparta||Turquia|Süleyman Demirel|M|
+ISG|Ishigaki||Japão|New Ishigaki|M|
+ISP|Islip|NY|Estados Unidos|Long Island MacArthur|M|
+ISU|Sulaymaniyah||Iraque|Jalal Talabani|M|
+ITB|Itaituba|PA|Brasil|Itaituba|M|
+ITH|Ithaca|NY|Estados Unidos|Ithaca Tompkins|M|
+ITO|Hilo|HI|Estados Unidos|Hilo|M|
+IUE|Alofi||Niue|Niue|M|
+IVC|Invercargill||Nova Zelândia|Invercargill|M|
+IWA|Ivanovo||Rússia|Ivanovo South|M|
+IWJ|Masuda||Japão|Iwami|M|
+IWK|Iwakuni||Japão|Iwakuni Kintaikyo|M|
+IXA|Agartala||Índia|Agartala - Maharaja Bir Bikram|M|
+IXD|Allahabad||Índia|Prayagraj|M|
+IXG|Belgaum||Índia|Belagavi|M|
+IXI|Lilabari||Índia|Lilabari North Lakhimpur|M|
+IXJ|Jammu||Índia|Jammu|M|
+IXK|Keshod||Índia|Keshod|M|
+IXL|Leh||Índia|Leh Kushok Bakula Rimpochee|M|
+IXM|Madurai||Índia|Madurai|M|
+IXP|Pathankot||Índia|Pathankot|M|
+IXR|Ranchi||Índia|Birsa Munda|M|
+IXS|Silchar||Índia|Silchar|M|
+IXU|Aurangabad||Índia|Aurangabad|M|
+IXY|Kandla||Índia|Kandla|M|
+IZA|Juiz de Fora|MG|Brasil|Presidente Itamar Franco|M|
+IZO|Izumo||Japão|Izumo Enmusubi|M|
+IZT|Ixtepec|OAX|México|General Antonio Cárdenas Rodríguez National Airport / Ixtepec Air Base|M|
+JAC|Jackson|WY|Estados Unidos|Jackson Hole|M|
+JAE|Jaén||Peru|Shumba|M|
+JAN|Jackson|MS|Estados Unidos|Jackson-Medgar Wiley Evers|M|
+JAU|Jauja||Peru|Francisco Carle|M|
+JBQ|La Isabela||República Dominicana|La Isabela|M|
+JBR|Jonesboro|AR|Estados Unidos|Jonesboro Municipal|M|
+JDF|Juiz de Fora|MG|Brasil|Francisco de Assis|M|
+JDH|Jodhpur||Índia|Jodhpur|M|
+JDZ|Jingdezhen||China|Jingdezhen Luojia|M|
+JEE|Carrefour Sanon||Haiti|Jérémie|M|
+JEG|Aasiaat||Groenlândia|Aasiaat|M|
+JER|St. Peter||Jersey|Jersey|M|
+JGA|Jamnagar||Índia|Jamnagar|M|
+JGD|Jiagedaqi||China|Daxing'anling Elunchun|M|
+JGS|Ji'an||China|Jinggangshan|M|
+JHM|Lahaina|HI|Estados Unidos|Kapalua|M|
+JHS|Sisimiut||Groenlândia|Sisimiut|M|
+JIC|Jinchang||China|Jinchang Jinchuan|M|
+JIM|Jimma||Etiópia|Jimma|M|
+JIQ|Qianjiang||China|Qianjiang Wulingshan|M|
+JJD|Cruz|CE|Brasil|Comandante Ariston Pessoa|M|
+JJU|Qaqortoq||Groenlândia|Qaqortoq|M|
+JKG|Jönköping||Suécia|Jönköping|M|
+JKH|Chios Island||Grécia|Chios Island|M|
+JKR|Janakpur||Nepal|Janakpur|M|
+JLN|Joplin|MO|Estados Unidos|Joplin|M|
+JLR|Jabalpur||Índia|Jabalpur|M|
+JMJ|Pu'er (Lancang)||China|Lancang Jingmai|M|
+JMK|Mykonos||Grécia|Mykonos Island|M|
+JMS|Jamestown|ND|Estados Unidos|Jamestown|M|
+JMU|Jiamusi||China|Jiamusi Songjiang|M|
+JNG|Jining||China|Jining Da'an|M|
+JNH|Xiuzhou, Hangzhou||China|Jiaxing Nanhu|M|
+JNU|Juneau|AK|Estados Unidos|Juneau|M|
+JNZ|Jinzhou (Linghai)||China|Jinzhou Bay|M|
+JOE|Joensuu||Finlândia|Joensuu|M|
+JOG|Yogyakarta||Indonésia|Adisutjipto|M|
+JOI|Joinville|SC|Brasil|Lauro Carneiro de Loyola|M|
+JOL|Jolo||Filipinas|Jolo|M|
+JOS|Jos||Nigéria|Yakubu Gowon|M|
+JRH|Jorhat||Índia|Jorhat|M|
+JSA|Jaisalmer Airport||Índia|Jaisalmer|M|
+JSH|Crete Island||Grécia|Sitia|M|
+JSI|Skiathos||Grécia|Skiathos Island|M|
+JSJ|Jiansanjiang||China|Jiansanjiang Shidi|M|
+JSR|Jashore (Jessore)||Bangladesh|Jessore|M|
+JST|Johnstown|PA|Estados Unidos|John Murtha Johnstown Cambria County|M|
+JTC|Bauru|SP|Brasil|Bauru/Arealva–Moussa Nakhal Tobias State|M|
+JUZ|Quzhou (Kezheng)||China|Quzhou|M|
+JXA|Jixi||China|Jixi Xingkaihu|M|
+JYV|Jyväskylän Maalaiskunta||Finlândia|Jyväskylä|M|
+JZH|Ngawa (Songpan)||China|Jiuzhai Huanglong|M|
+KAB|Kariba||Zimbábue|Kariba|M|
+KAC|Qamishli||Síria|Qamishli|M|
+KAI|Kaieteur Falls||Guiana|Kaieteur|M|
+KAJ|Kajaani||Finlândia|Kajaani|M|
+KAO|Kuusamo||Finlândia|Kuusamo|M|
+KAT|Awanui||Nova Zelândia|Kaitaia|M|
+KAW|Kawthoung||Mianmar (Birmânia)|Kawthoung|M|
+KBR|Kota Baharu||Malásia|Sultan Ismail Petra|M|
+KCM|Kahramanmaraş||Turquia|Kahramanmaraş|M|
+KCT|Galle||Sri Lanka|Koggala|M|
+KCY|Krasnoyarsk||Rússia|Krasnoyarsk Cheremshanka|M|
+KDL|Kärdla||Estônia|Kärdla|M|
+KDM|Huvadhu Atoll||Maldivas|Kaadedhdhoo|M|
+KDO|Kadhdhoo||Maldivas|Kadhdhoo|M|
+KEM|Kemi / Tornio||Finlândia|Kemi-Tornio|M|
+KEP|Nepalgunj||Nepal|Nepalgunj|M|
+KET|Kengtung||Mianmar (Birmânia)|Kengtung|M|
+KFS|Kastamonu||Turquia|Kastamonu|M|
+KGA|Kananga||Congo - Kinshasa|Kananga|M|
+KGC|Kingscote Airport|SA|Austrália|Kingscote|M|
+KGI|Broadwood|WA|Austrália|Kalgoorlie Boulder|M|
+KGP|Kogalym||Rússia|Kogalym|M|
+KGT|Garzê (Kangding)||China|Kangding|M|
+KHD|Khoram Abad Airport||Irã|Khoram Abad|M|
+KHK|Khark||Irã|Khark|M|
+KHS|Khasab||Omã|Khasab|M|
+KHT|Khost||Afeganistão|Khost|M|
+KHV|Khabarovsk||Rússia|Khabarovsk Novy|M|
+KHX|Kihihi||Uganda|Savannah Airstrip|M|
+KIR|Farranfore||Irlanda|Kerry|M|
+KJB|Orvakal||Índia|Kurnool|M|
+KJH|Kaili  (Huangping)||China|Kaili Huangping|M|
+KJI|Burqin||China|Burqin Kanas|M|
+KJT|Kertajati||Indonésia|Kertajati|M|
+KKC|Khon Kaen||Tailândia|Khon Kaen|M|
+KKE|Kerikeri||Nova Zelândia|Kerikeri|M|
+KKN|Kirkenes||Noruega|Kirkenes Airport, Høybuktmoen|M|
+KKR|Raitahiti||Polinésia Francesa|Kaukura|M|
+KKS|Kashan||Irã|Kashan|M|
+KKW|Kikwit||Congo - Kinshasa|Kikwit|M|
+KKX|Kikai||Japão|Kikai|M|
+KLH|Kolhapur||Índia|Kolhapur|M|
+KLR|Kalmar||Suécia|Kalmar|M|
+KLV|Karlovy Vary||Tchéquia|Karlovy Vary|M|
+KLW|Klawock|AK|Estados Unidos|Klawock|M|
+KLX|Kalamata||Grécia|Kalamata|M|
+KMA|Kerema||Papua-Nova Guiné|Kerema|M|
+KMC|King Khaled Military City||Arábia Saudita|King Khaled Military City|M|
+KME|Kamembe||Ruanda|Kamembe|M|
+KMW|Kostroma||Rússia|Kostroma Sokerkino|M|
+KND|Kindu||Congo - Kinshasa|Kindu|M|
+KNG|Kaimana||Indonésia|Utarom|M|
+KNH|Shang-I||Taiwan|Kinmen|M|
+KNQ|Koné||Nova Caledônia|Koné|M|
+KNS|King Island Airport|TAS|Austrália|King Island|M|
+KNU|Kanpur||Índia|Kanpur|M|
+KNX|Kununurra|WA|Austrália|East Kimberley Regional (Kununurra)|M|
+KOE|Kupang||Indonésia|El Tari|M|
+KOI|Kirkwall, Orkney Islands||Reino Unido|Kirkwall|M|
+KOK|Kokkola / Kruunupyy||Finlândia|Kokkola-Pietarsaari|M|
+KOP|Nakhon Phanom||Tailândia|Nakhon Phanom|M|
+KPO|Pohang||Coreia do Sul|Pohang Airport (G-815/K-3)|M|
+KPW|Keperveem||Rússia|Keperveem|M|
+KQH|Ajmer (Kishangarh)||Índia|Kishangarh Airport Ajmer|M|
+KRF|Nyland||Suécia|Kramfors-Sollefteå Höga Kusten|M|
+KRL|Korla||China|Korla Licheng|M|
+KRO|Kurgan||Rússia|Kurgan|M|
+KRP|Karup||Dinamarca|Midtjyllands Airport / Air Base Karup|M|
+KRW|Turkmenbaşy||Turcomenistão|Turkmenbaşy|M|
+KSC|Košice||Eslováquia|Košice|M|
+KSD|Karlstad||Suécia|Karlstad|M|
+KSH|Kermanshah||Irã|Shahid Ashrafi Esfahani|M|
+KSL|Kassala||Sudão|Kassala|M|
+KSU|Kvernberget||Noruega|Kristiansund Airport, Kvernberget|M|
+KSY|Kars||Turquia|Kars|M|
+KSZ|Kotlas||Rússia|Kotlas|M|
+KTA|Karratha|WA|Austrália|Karratha|M|
+KTD|Kitadaitōjima||Japão|Kitadaito|M|
+KTG|Ketapang||Indonésia|Rahadi Osman|M|
+KTN|Ketchikan|AK|Estados Unidos|Ketchikan|M|
+KTP|Tinson Pen||Jamaica|Tinson Pen|M|
+KUA|Kuantan||Malásia|Kuantan|M|
+KUH|Kushiro||Japão|Kushiro|M|
+KUM|Yakushima||Japão|Yakushima|M|
+KUS|Kulusuk||Groenlândia|Kulusuk|M|
+KUU|Bhuntar||Índia|Kullu Manali|M|
+KUV|Gunsan||Coreia do Sul|Gunsan Airport / Gunsan Air Base|M|
+KVG|Kavieng||Papua-Nova Guiné|Kavieng|M|
+KVO|Kraljevo||Sérvia|Morava|M|
+KVX|Kirov||Rússia|Pobedilovo|M|
+KWA|Kwajalein||Ilhas Marshall|Bucholz Army Air Field|M|
+KWJ|Gwangju||Coreia do Sul|Gwangju|M|
+KWM|Kowanyama|QLD|Austrália|Kowanyama|M|
+KWZ|Kolwezi||Congo - Kinshasa|Kolwezi|M|
+KXB|Kolaka||Indonésia|Sangia Nibandera|M|
+KXK|Komsomolsk-on-Amur||Rússia|Komsomolsk-on-Amur|M|
+KYD|Orchid Island||Taiwan|Lanyu|M|
+KYP|Kyaukpyu||Mianmar (Birmânia)|Kyaukpyu|M|
+KYS|Kayes||Mali|Kayes Dag Dag|M|
+KYZ|Kyzyl||Rússia|Kyzyl|M|
+KZI|Kozani||Grécia|Kozani National Airport Filippos|M|
+KZR|Altıntaş||Turquia|Zafer|M|
+LAF|West Lafayette|IN|Estados Unidos|Purdue University|M|
+LAJ|Lages|SC|Brasil|Lages|M|
+LAL|Lakeland|FL|Estados Unidos|Lakeland Linder|M|
+LAN|Lansing|MI|Estados Unidos|Capital Region|M|
+LAP|La Paz|BCS|México|Manuel Márquez de León|M|
+LAR|Laramie|WY|Estados Unidos|Laramie|M|
+LAU|Lamu||Quênia|Manda|M|
+LAW|Lawton|OK|Estados Unidos|Lawton Fort Sill|M|
+LBB|Lubbock|TX|Estados Unidos|Lubbock Preston Smith|M|
+LBC|Lübeck||Alemanha|Lübeck Blankensee|M|
+LBE|Latrobe|PA|Estados Unidos|Arnold Palmer|M|
+LBF|North Platte|NE|Estados Unidos|North Platte Regional Airport Lee Bird Field|M|
+LBL|Liberal|KS|Estados Unidos|Liberal Mid-America|M|
+LBS|Labasa||Fiji|Labasa|M|
+LBU|Labuan||Malásia|Labuan|M|
+LCE|La Ceiba||Honduras|Golosón|M|
+LCG|Culleredo||Espanha|A Coruña|M|
+LCH|Lake Charles|LA|Estados Unidos|Lake Charles|M|
+LCK|Columbus|OH|Estados Unidos|Rickenbacker|M|
+LCX|Longyan (Liancheng)||China|Liancheng Guanzhishan|M|
+LCY|Londres||Reino Unido|London City|M|London
+LDB|Londrina|PR|Brasil|Governor José Richa|M|
+LDE|Tarbes/Lourdes/Pyrénées||França|Tarbes-Lourdes-Pyrénées|M|
+LDS|Yichun||China|Yichun Lindu|M|
+LDU|Lahad Datu||Malásia|Lahad Datu|M|
+LDX|Saint-Laurent-du-Maroni||Guiana Francesa|Saint-Laurent-du-Maroni|M|
+LDY|Derry, Derry and Strabane||Reino Unido|City of Derry|M|
+LEA|Exmouth|WA|Austrália|Learmonth|M|
+LEB|Lebanon|NH|Estados Unidos|Lebanon Municipal|M|
+LEI|Almería||Espanha|Almería|M|
+LEN|La Virgen del Camino||Espanha|León|M|
+LER|Leinster Airport|WA|Austrália|Leinster|M|
+LET|Leticia||Colômbia|Alfredo Vásquez Cobo|M|
+LEU|La Seu d'Urgell Pyrenees and Andorra||Espanha|Pirineus - la Seu d'Urgel|M|
+LEX|Lexington|KY|Estados Unidos|Blue Grass|M|
+LFM|Lamerd||Irã|Lamerd|M|
+LFQ|Linfen (Yaodu)||China|Linfen Yaodu|M|
+LFT|Lafayette|LA|Estados Unidos|Lafayette|M|
+LGG|Grâce-Hollogne||Bélgica|Liège|M|
+LGI|Deadman's Cay||Bahamas|Deadman's Cay|M|
+LHG|Lightning Ridge Airport|NSW|Austrália|Lightning Ridge|M|
+LHL|Lachin||Azerbaijão|Lachin|M|
+LHS|Las Heras||Argentina|Las Heras|M|
+LIF|Lifou||Nova Caledônia|Lifou|M|
+LIG|Limoges/Bellegarde||França|Limoges|M|
+LIO|Limón||Costa Rica|Limón|M|
+LIT|Little Rock|AR|Estados Unidos|Bill & Hillary Clinton National Airport/Adams Field|M|
+LIW|Loikaw||Mianmar (Birmânia)|Loikaw|M|
+LKL|Lakselv||Noruega|Lakselv Airport, Banak|M|
+LKN|Leknes||Noruega|Leknes|M|
+LLF|Yongzhou||China|Yongzhou Lingling|M|
+LLV|Lüliang||China|Lüliang Dawu|M|
+LMM|Los Mochis|SIN|México|Valle del Fuerte|M|
+LMN|Limbang||Malásia|Limbang|M|
+LMP|Lampedusa||Itália|Lampedusa|M|
+LNJ|Lincang||China|Lincang Boshang|M|
+LNK|Lincoln|NE|Estados Unidos|Lincoln|M|
+LNL|Longnan (Cheng)||China|Longnan Chengzhou|M|
+LNO|Leonora|WA|Austrália|Leonora|M|
+LNS|Lancaster|PA|Estados Unidos|Lancaster|M|
+LNY|Lanai City|HI|Estados Unidos|Lanai|M|
+LOE|Loei Airport||Tailândia|Loei|M|
+LOO|Laghouat||Argélia|Laghouat - Molay Ahmed Medeghri|M|
+LPF|Liupanshui (Zhongshan)||China|Liupanshui Yuezhao|M|
+LPT|Lampang Airport||Tailândia|Lampang|M|
+LRD|Laredo|TX|Estados Unidos|Laredo|M|
+LRE|Longreach|QLD|Austrália|Longreach|M|
+LRH|La Rochelle||França|La Rochelle Île de Ré|M|
+LRR|Lar||Irã|Lar|M|
+LRU|Las Cruces|NM|Estados Unidos|Las Cruces|M|
+LSC|La Serena-Coquimbo||Chile|La Florida|M|
+LSE|La Crosse|WI|Estados Unidos|La Crosse|M|
+LSG|Leshan (Wutongqiao)||China|Leshan|M|
+LSH|Lashio||Mianmar (Birmânia)|Lashio|M|
+LSI|Lerwick, Shetland||Reino Unido|Sumburgh|M|
+LSP|Paraguaná||Venezuela|Josefa Camejo|M|
+LSR|Kutacane||Indonésia|Alas Leuser|M|
+LST|Launceston (Western Junction)|TAS|Austrália|Launceston|M|
+LSY|Lismore|NSW|Austrália|Lismore|M|
+LTD|Ghadames||Líbia|Ghadames|M|
+LTI|Altai||Mongólia|Altai|M|
+LTK|Latakia||Síria|Latakia|M|
+LTM|Lethem||Guiana|Lethem|M|
+LTU|Latur||Índia|Murod Kond|M|
+LTX|Latacunga||Equador|Cotopaxi|M|
+LUA|Lukla||Nepal|Tenzing-Hillary|M|
+LUD|Luderitz||Namíbia|Luderitz|M|
+LUG|Agno||Suíça|Lugano|M|
+LUK|Cincinnati|OH|Estados Unidos|Cincinnati Municipal Airport Lunken Field|M|
+LUM|Dehong (Mangshi)||China|Dehong Mangshi|M|
+LUQ|San Luis||Argentina|Brigadier Mayor D Cesar Raul Ojeda|M|
+LUR|Cape Lisburne|AK|Estados Unidos|Cape Lisburne LRRS|M|
+LUV|Langgur||Indonésia|Karel Sadsuitubun|M|
+LWB|Lewisburg|WV|Estados Unidos|Greenbrier Valley|M|
+LWS|Lewiston|ID|Estados Unidos|Lewiston Nez Perce County|M|
+LYC|Lycksele||Suécia|Lycksele|M|
+LYH|Lynchburg|VA|Estados Unidos|Lynchburg Regional Airport - Preston Glenn Field|M|
+LYI|Linyi (Hedong)||China|Linyi Qiyang|M|
+LYR|Longyearbyen||Noruega|Svalbard Airport, Longyear|M|
+LZG|Nanchong (Langzhong)||China|Langzhong Gucheng|M|
+LZH|Liuzhou (Liujiang)||China|Liuzhou Bailian Airport / Bailian Air Base|M|
+LZN|Matsu (Nangan)||Taiwan|Matsu Nangan|M|
+LZO|Luzhou (Yunlong)||China|Luzhou Yunlong|M|
+LZY|Nyingchi (Mainling)||China|Nyingchi Mainling|M|
+MAB|Marabá|PA|Brasil|João Correa da Rocha|M|
+MAF|Midland|TX|Estados Unidos|Midland International Air and Space Port|M|
+MAG|Madang||Papua-Nova Guiné|Madang|M|
+MAK|Malakal||Sudão do Sul|Malakal|M|
+MAM|Matamoros|TAM|México|General Servando Canales|M|
+MAQ|Mae Sot Airport||Tailândia|Mae Sot|M|
+MAS|Manus Island||Papua-Nova Guiné|Momote|M|
+MAU|Maupiti Airport||Polinésia Francesa|Maupiti|M|
+MAZ|Mayaguez||Porto Rico|Eugenio Maria De Hostos|M|
+MBD|Mafeking||África do Sul|George Dick Montshioa|M|
+MBE|Monbetsu||Japão|Monbetsu|M|
+MBI|Mbeya||Tanzânia|Songwe|M|
+MBS|Freeland|MI|Estados Unidos|MBS|M|
+MBT|Masbate||Filipinas|Moises R. Espinosa|M|
+MBW|Melbourne|VIC|Austrália|Melbourne Moorabbin|M|
+MBX|Maribor||Eslovênia|Maribor Edvard Rusjan|M|
+MCE|Merced|CA|Estados Unidos|Merced Regional Macready Field|M|
+MCG|McGrath|AK|Estados Unidos|McGrath|M|
+MCK|McCook|NE|Estados Unidos|McCook Ben Nelson|M|
+MCN|Macon|GA|Estados Unidos|Middle Georgia|M|
+MCP|Macapá|AP|Brasil|Macapá - Alberto Alcolumbre|M|
+MCW|Mason City|IA|Estados Unidos|Mason City Municipal|M|
+MDG|Mudanjiang||China|Mudanjiang Hailang|M|
+MDI|Makurdi||Nigéria|Makurdi|M|
+MDK|Mbandaka||Congo - Kinshasa|Mbandaka|M|
+MDQ|Mar del Plata||Argentina|Ástor Piazzola|M|
+MDT|Harrisburg|PA|Estados Unidos|Harrisburg|M|
+MDU|Mendi||Papua-Nova Guiné|Mendi|M|
+MEB|Essendon Fields|VIC|Austrália|Melbourne Essendon|M|
+MEC|Manta||Equador|Eloy Alfaro|M|
+MEE|Maré||Nova Caledônia|Maré|M|
+MEG|Malanje||Angola|Malanje|M|
+MEH|Mehamn||Noruega|Mehamn|M|
+MEI|Meridian|MS|Estados Unidos|Key Field / Meridian|M|
+MEQ|Kuala Pesisir||Indonésia|Cut Nyak Dhien|M|
+MFE|McAllen|TX|Estados Unidos|McAllen Miller|M|
+MFK|Matsu (Beigan)||Taiwan|Matsu Beigan|M|
+MFR|Medford|OR|Estados Unidos|Rogue Valley International-Medford|M|
+MGB|Mount Gambier|SA|Austrália|Mount Gambier|M|
+MGC|Michigan City|IN|Estados Unidos|Michigan City Municipal|M|
+MGF|Maringá|PR|Brasil|Regional de Maringá - Sílvio Name Júnior|M|
+MGH|Margate||África do Sul|Margate|M|
+MGM|Montgomery|AL|Estados Unidos|Montgomery Regional (Dannelly Field)|M|
+MGW|Morgantown|WV|Estados Unidos|Morgantown Municipal Airport Walter L. (Bill) Hart Field|M|
+MGZ|Mkeik||Mianmar (Birmânia)|Myeik|M|
+MHG|Mannheim||Alemanha|Mannheim-City|M|
+MHH|Marsh Harbour||Bahamas|Leonard M. Thompson|M|
+MHK|Manhattan|KS|Estados Unidos|Manhattan|M|
+MHQ|Mariehamn||Finlândia|Mariehamn|M|
+MHT|Manchester|NH|Estados Unidos|Manchester-Boston|M|
+MHU|Mount Hotham|VIC|Austrália|Mount Hotham|M|
+MIG|Mianyang (Fucheng)||China|Mianyang Nanjiao|M|
+MII|Marília|SP|Brasil|Frank Miloye Milenkowichi–Marília State|M|
+MIM|Merimbula|NSW|Austrália|Merimbula|M|
+MIR|Monastir||Tunísia|Monastir Habib Bourguiba|M|
+MJF|Mosjøen||Noruega|Mosjøen Airport, Kjærstad|M|
+MJK|Denham|WA|Austrália|Shark Bay|M|
+MJM|Mbuji Mayi||Congo - Kinshasa|Mbuji Mayi|M|
+MJT|Mytilene||Grécia|Mytilene|M|
+MJZ|Mirny||Rússia|Mirny|M|
+MKG|Muskegon|MI|Estados Unidos|Muskegon County|M|
+MKK|Kaunakakai|HI|Estados Unidos|Molokai|M|
+MKL|Jackson|TN|Estados Unidos|McKellar-Sipes|M|
+MKM|Mukah||Malásia|Mukah|M|
+MKP|Makemo||Polinésia Francesa|Makemo|M|
+MKQ|Merauke||Indonésia|Mopah|M|
+MKR|Meekatharra Airport|WA|Austrália|Meekatharra|M|
+MKU|Makokou||Gabão|Makokou|M|
+MKW|Manokwari||Indonésia|Rendani|M|
+MKY|Mackay|QLD|Austrália|Mackay|M|
+MKZ|Malacca||Malásia|Malacca|M|
+MLB|Melbourne|FL|Estados Unidos|Melbourne Orlando|M|
+MLG|Malang||Indonésia|Abdul Rachman Saleh|M|
+MLI|Moline|IL|Estados Unidos|Quad City|M|
+MLN|Melilla||Espanha|Melilla|M|
+MLU|Monroe|LA|Estados Unidos|Monroe|M|
+MLW|Monrovia||Libéria|Spriggs Payne|M|
+MLX|Malatya||Turquia|Malatya Erhaç|M|
+MMB|Ōzora||Japão|Memanbetsu|M|
+MMD|Minamidaito||Japão|Minamidaito|M|
+MME|Darlington, Durham||Reino Unido|Teesside|M|
+MMG|Mount Magnet Airport|WA|Austrália|Mount Magnet|M|
+MMH|Mammoth Lakes|CA|Estados Unidos|Mammoth Yosemite|M|
+MMJ|Matsumoto||Japão|Shinshu-Matsumoto|M|
+MMO|Vila do Maio||Cabo Verde|Maio|M|
+MMY|Miyakojima||Japão|Miyako|M|
+MNC|Nacala||Moçambique|Nacala|M|
+MNG|Maningrida|NT|Austrália|Maningrida|M|
+MNJ|Mananjary||Madagascar|Mananjary|M|
+MNX|Manicoré|AM|Brasil|Manicoré|M|
+MOB|Mobile|AL|Estados Unidos|Mobile|M|
+MOC|Montes Claros|MG|Brasil|Mário Ribeiro|M|
+MOG|Mong Hsat||Mianmar (Birmânia)|Mong Hsat|M|
+MOL|Årø||Noruega|Molde Airport, Årø|M|
+MOQ|Morondava||Madagascar|Morondava|M|
+MOT|Minot|ND|Estados Unidos|Minot|M|
+MOV|Moranbah|QLD|Austrália|Moranbah|M|
+MOZ|Moorea-Maiao||Polinésia Francesa|Moorea Temae|M|
+MPA|Mpacha||Namíbia|Katima Mulilo|M|
+MPH|Caticlan||Filipinas|Godofredo P. Ramos|M|
+MPN|Mount Pleasant||Ilhas Malvinas|Mount Pleasant Airport / RAF Mount Pleasant|M|
+MPY|Maripasoula||Guiana Francesa|Maripasoula|M|
+MQJ|Khonuu||Rússia|Moma|M|
+MQL|Mildura|VIC|Austrália|Mildura|M|
+MQM|Mardin||Turquia|Mardin|M|
+MQN|Mo i Rana||Noruega|Mo i Rana Airport, Røssvoll|M|
+MQS|Lovell||São Vicente e Granadinas|Mustique|M|
+MQT|Gwinn|MI|Estados Unidos|Marquette Sawyer|M|
+MQX|Mekele||Etiópia|Mekele Alula Aba Nega|M|
+MRE|Serena||Quênia|Mara Serena Lodge Airstrip|M|
+MRI|Anchorage|AK|Estados Unidos|Merrill Field|M|
+MRX|Mahshahr||Irã|Mahshahr|M|
+MRY|Monterey|CA|Estados Unidos|Monterey|M|
+MRZ|Moree|NSW|Austrália|Moree|M|
+MSJ|Misawa||Japão|Misawa Airport / Misawa Air Base|M|
+MSL|Muscle Shoals|AL|Estados Unidos|Northwest Alabama|M|
+MSN|Madison|WI|Estados Unidos|Dane County Regional Truax Field|M|
+MSO|Missoula|MT|Estados Unidos|Missoula Montana|M|
+MSR|Muş||Turquia|Muş|M|
+MSS|Massena|NY|Estados Unidos|Massena International Airport Richards Field|M|
+MSZ|Moçâmedes||Angola|Welwitschia Mirabilis|M|
+MTJ|Montrose|CO|Estados Unidos|Montrose|M|
+MTR|Montería||Colômbia|Los Garzones|M|
+MTT|Cosoleacaque|VER|México|Minatitlán/Coatzacoalcos|M|
+MUA|Munda||Ilhas Salomão|Munda|M|
+MUE|Waimea (Kamuela)|HI|Estados Unidos|Waimea Kohala|M|
+MUN|Maturín||Venezuela|José Tadeo Monagas|M|
+MUR|Marudi||Malásia|Marudi|M|
+MVB|Franceville||Gabão|M'Vengue El Hadj Omar Bongo Ondimba|M|
+MVF|Mossoró|RN|Brasil|Dix-Sept Rosado|M|
+MVP|Mitú||Colômbia|Fabio Alberto Leon Bentley|M|
+MVQ|Mogilev||Bielorrússia|Mogilev|M|
+MVR|Maroua||Camarões|Salak|M|
+MVT|Mataiva Airport||Polinésia Francesa|Mataiva|M|
+MWA|Marion|IL|Estados Unidos|Veterans Airport of Southern Illinois|M|
+MWL|Mineral Wells|TX|Estados Unidos|Mineral Wells|M|
+MXL|Mexicali|BCN|México|General Rodolfo Sánchez Taboada|M|
+MXV|Mörön||Mongólia|Mörön|M|
+MXX|Mora||Suécia|Mora|M|
+MYA|Moruya|NSW|Austrália|Moruya|M|
+MYD|Malindi||Quênia|Malindi|M|
+MYE|Miyakejima||Japão|Miyakejima|M|
+MYG|Abraham Bay Settlement||Bahamas|Mayaguana|M|
+MYL|McCall|ID|Estados Unidos|McCall Municipal|M|
+MYP|Mary||Turcomenistão|Mary|M|
+MYQ|Mysore||Índia|Mysore|M|
+MYT|Myitkyina||Mianmar (Birmânia)|Myitkyina|M|
+MYU|Mekoryuk|AK|Estados Unidos|Mekoryuk|M|
+MYW|Mtwara||Tanzânia|Mtwara|M|
+MYY|Miri||Malásia|Miri|M|
+MZH|Amasya||Turquia|Amasya Merzifon|M|
+MZI|Sévaré||Mali|Mopti|M|
+MZL|Manizales||Colômbia|La Nubia|M|
+MZO|Manzanillo||Cuba|Sierra Maestra|M|
+MZQ|Mkuze||África do Sul|Mkuze|M|
+MZS|Moradabad||Índia|Moradabad|M|
+MZV|Mulu||Malásia|Mulu|M|
+MZW|Mecheria||Argélia|Mecheria|M|
+NAA|Narrabri|NSW|Austrália|Narrabri|M|
+NAH|Tabukan Utara, Sangihe Islands||Indonésia|Naha|M|
+NAL|Nalchik||Rússia|Nalchik|M|
+NAM|Namniwel||Indonésia|Namniwel|M|
+NAQ|Qaanaaq||Groenlândia|Qaanaaq|M|
+NAW|Narathiwat Airport||Tailândia|Narathiwat|M|
+NBC|Nizhnekamsk||Rússia|Begishevo|M|
+NBE|Enfidha||Tunísia|Enfidha - Hammamet|M|
+NBS|Baishan||China|Changbaishan|M|
+NCA|North Caicos||Ilhas Turcas e Caicos|North Caicos|M|
+NCY|Annecy||França|Annecy Meythet airport|M|
+NDC|Nanded||Índia|Nanded|M|
+NDU|Rundu||Namíbia|Rundu|M|
+NEC|Necochea||Argentina|Necochea|M|
+NER|Neryungri||Rússia|Chulman|M|
+NEV|Charlestown||São Cristóvão e Névis|Vance W. Amory|M|
+NGE|N'Gaoundéré||Camarões|N'Gaoundéré|M|
+NGQ|Shiquanhe||China|Ngari Gunsa|M|
+NHV|Nuku Hiva||Polinésia Francesa|Nuku Hiva|M|
+NKM|Nagoya||Japão|Nagoya Airport / JASDF Komaki Air Base|M|
+NKT|Şırnak||Turquia|Şırnak Şerafettin Elçi|M|
+NLD|Nuevo Laredo|TAM|México|Quetzalcóatl|M|
+NLH|Ninglang||China|Ninglang Luguhu|M|
+NLI|Nikolayevsk-na-Amure Airport||Rússia|Nikolayevsk-na-Amure|M|
+NLK|Burnt Pine||Ilha Norfolk|Norfolk Island|M|
+NLT|Xinyuan||China|Xinyuan Nalati|M|
+NMF|Noonu Atoll||Maldivas|Maafaru|M|
+NNM|Naryan Mar||Rússia|Naryan Mar|M|
+NNT|Nan Airport||Tailândia|Nan|M|
+NOB|Nicoya||Costa Rica|Nosara|M|
+NOJ|Noyabrsk||Rússia|Noyabrsk|M|
+NOP|Sinop||Turquia|Sinop|M|
+NOV|Huambo||Angola|Albano Machado|M|
+NOZ|Novokuznetsk||Rússia|Spichenkovo|M|
+NPE|Napier||Nova Zelândia|Hawke's Bay|M|
+NPL|New Plymouth||Nova Zelândia|New Plymouth|M|
+NPO|Nanga Pinoh-Borneo Island||Indonésia|Nanga Pinoh|M|
+NPT|Newport|RI|Estados Unidos|Newport State|M|
+NQY|Newquay, Cornwall||Reino Unido|Cornwall Airport Newquay|M|
+NRA|Narrandera|NSW|Austrália|Narrandera|M|
+NRK|Norrköping||Suécia|Norrköping|M|
+NRR|Ceiba||Porto Rico|José Aponte de la Torre|M|
+NSH|Nowshahr||Irã|Nowshahr|M|
+NSN|Nelson||Nova Zelândia|Nelson|M|
+NST|Nakhon Si Thammarat||Tailândia|Nakhon Si Thammarat|M|
+NTG|Nantong (Tongzhou)||China|Nantong Xingdong|M|
+NTN|Normanton|QLD|Austrália|Normanton|M|
+NTQ|Wajima||Japão|Noto Satoyama|M|
+NTX|Ranai-Natuna Besar Island||Indonésia|Ranai|M|
+NUI|Nuiqsut|AK|Estados Unidos|Nuiqsut|M|
+NUX|Novy Urengoy||Rússia|Novy Urengoy|M|
+NVA|Neiva||Colômbia|Benito Salas|M|
+NVI|Navoi||Uzbequistão|Navoi|M|
+NWI|Norwich, Norfolk||Reino Unido|Norwich|M|
+NYA|Nyagan||Rússia|Nyagan|M|
+NYI|Sunyani||Gana|Sunyani|M|
+NYK|Gathiuru||Quênia|Nanyuki Civil|M|
+NYM|Nadym||Rússia|Nadym|M|
+NZC|Nazca||Peru|Maria Reiche Neuman|M|
+NZH|Manzhouli||China|Manzhouli Xijiao|M|
+NZL|Zhalantun||China|Zhalantun Genghis Khan|M|
+OAJ|Richlands|NC|Estados Unidos|Albert J Ellis|M|
+OBO|Obihiro||Japão|Tokachi-Obihiro|M|
+OCC|Coca||Equador|Francisco De Orellana|M|
+OCE|Ocean City|MD|Estados Unidos|Ocean City Municipal|M|
+OCJ|Boscobel||Jamaica|Ian Fleming|M|
+ODB|Córdoba||Espanha|Córdoba|M|
+OER|Örnsköldsvik||Suécia|Örnsköldsvik|M|
+OGD|Ogden|UT|Estados Unidos|Ogden Hinckley|M|
+OGL|Ogle||Guiana|Eugene F. Correia|M|
+OGN|Yonaguni||Japão|Yonaguni|M|
+OGS|Ogdensburg|NY|Estados Unidos|Ogdensburg|M|
+OGU|Ordu||Turquia|Ordu–Giresun|M|
+OGX|Ouargla||Argélia|Ain Beida|M|
+OGZ|Beslan||Rússia|Vladikavkaz Beslan|M|
+OHE|Mohe||China|Mohe Gulian|M|
+OHO|Okhotsk||Rússia|Okhotsk|M|
+OIM|Izu Oshima||Japão|Oshima|M|
+OIR|Okushiri Island||Japão|Okushiri|M|
+OIT|Oita||Japão|Oita|M|
+OKD|Sapporo||Japão|Sapporo Okadama|M|
+OKE|Wadomari||Japão|Okinoerabu|M|
+OKI|Okinoshima||Japão|Oki Global Geopark|M|
+OKL|Oksibil||Indonésia|Oksibil|M|
+OKY|Oakey Army Aviation Centre|QLD|Austrália|Oakey Army Aviation Centre|M|
+OLA|Ørland||Noruega|Ørland|M|
+OLF|Wolf Point|MT|Estados Unidos|L M Clayton|M|
+OLM|Olympia|WA|Estados Unidos|Olympia|M|
+OLZ|Olyokminsk||Rússia|Olyokminsk|M|
+OMD|Oranjemund||Namíbia|Oranjemund|M|
+OME|Nome|AK|Estados Unidos|Nome|M|
+OMH|Urmia||Irã|Urmia|M|
+OMN|Zomin||Uzbequistão|Zomin|M|
+OND|Ondangwa||Namíbia|Ondangwa|M|
+ONJ|Kitaakita||Japão|Odate Noshiro|M|
+ONQ|Zonguldak||Turquia|Zonguldak Çaycuma|M|
+ONX|Colón||Panamá|Enrique Adolfo Jimenez|M|
+OOM|Cooma|NSW|Austrália|Cooma Snowy Mountains|M|
+OPF|Miami|FL|Estados Unidos|Miami-Opa Locka Executive|M|
+OPU|Balimo||Papua-Nova Guiné|Balimo|M|
+ORB|Örebro||Suécia|Örebro|M|
+ORH|Worcester|MA|Estados Unidos|Worcester|M|
+ORT|Northway|AK|Estados Unidos|Northway|M|
+OSD|Östersund||Suécia|Åre Östersund|M|
+OSI|Osijek(Klisa)||Croácia|Osijek|M|
+OSW|Orsk||Rússia|Orsk|M|
+OTH|North Bend|OR|Estados Unidos|Southwest Oregon|M|
+OTZ|Kotzebue|AK|Estados Unidos|Ralph Wien Memorial|M|
+OUZ|Zouérate||Mauritânia|Tazadit|M|
+OVS|Sovetskiy||Rússia|Sovetskiy|M|
+OWB|Owensboro|KY|Estados Unidos|Owensboro Daviess County|M|
+OYE|Oyem||Gabão|Oyem|M|
+OZC|Ozamiz||Filipinas|Labo|M|
+PAB|Bilaspur||Índia|Bilaspur|M|
+PAC|Albrook||Panamá|Marcos A. Gelabert|M|
+PAE|Everett|WA|Estados Unidos|Seattle Paine Field|M|
+PAG|Pagadian||Filipinas|Pagadian|M|
+PAH|Paducah|KY|Estados Unidos|Barkley|M|
+PAT|Patna||Índia|Jay Prakash Narayan|M|
+PAV|Paulo Afonso|BA|Brasil|Paulo Afonso|M|
+PAZ|Poza Rica|VER|México|El Tajín|M|
+PBD|Porbandar||Índia|Porbandar|M|
+PBG|Plattsburgh|NY|Estados Unidos|Plattsburgh|M|
+PBO|Paraburdoo|WA|Austrália|Paraburdoo|M|
+PBR|Puerto Barrios||Guatemala|Puerto Barrios|M|
+PBU|Putao||Mianmar (Birmânia)|Putao|M|
+PCP|São Tomé & Príncipe||São Tomé e Príncipe|Principe|M|
+PCR|Puerto Carreño||Colômbia|German Olano|M|
+PDA|Puerto Inírida||Colômbia|Obando Cesar Gaviria Trujillo|M|
+PDK|Atlanta|GA|Estados Unidos|DeKalb Peachtree|M|
+PDO|Talang Gudang-Sumatra Island||Indonésia|Pendopo|M|
+PDP|Punta del Este||Uruguai|Capitan Corbeta CA Curbelo|M|
+PDS|Piedras Negras|COA|México|Piedras Negras|M|
+PDT|Pendleton|OR|Estados Unidos|Eastern Oregon Regional Airport at Pendleton|M|
+PEI|Pereira||Colômbia|Matecaña|M|
+PEM|Puerto Maldonado||Peru|Padre Aldamiz|M|
+PES|Petrozavodsk||Rússia|Petrozavodsk|M|
+PET|Pelotas|RS|Brasil|João Simões Lopes Neto|M|
+PEX|Pechora||Rússia|Pechora|M|
+PEZ|Penza||Rússia|Penza|M|
+PFB|Passo Fundo|RS|Brasil|Lauro Kurtz|M|
+PGA|Page|AZ|Estados Unidos|Page Municipal|M|
+PGD|Punta Gorda|FL|Estados Unidos|Punta Gorda|M|
+PGF|Perpignan/Rivesaltes||França|Perpignan-Rivesaltes (Llabanère)|M|
+PGH|Pantnagar||Índia|Pantnagar|M|
+PGK|Pangkal Pinang||Indonésia|Depati Amir|M|
+PGU|Khiyaroo||Irã|Persian Gulf|M|
+PGV|Greenville|NC|Estados Unidos|Pitt-Greenville|M|
+PGZ|Ponta Grossa|PR|Brasil|Ponta Grossa Airport - Comandante Antonio Amilton Beraldo|M|
+PHB|Parnaíba|PI|Brasil|Parnaíba - Prefeito Doutor João Silva Filho|M|
+PHF|Newport News|VA|Estados Unidos|Newport News Williamsburg|M|
+PHG|Port Harcourt||Nigéria|Port Harcourt City Airport / Port Harcourt Air Force Base|M|
+PHS|Phitsanulok||Tailândia|Phitsanulok|M|
+PHW|Phalaborwa||África do Sul|Hendrik Van Eck|M|
+PHY|Phetchabun Airport||Tailândia|Phetchabun|M|
+PIA|Peoria|IL|Estados Unidos|General Wayne A. Downing Peoria|M|
+PIB|Moselle|MS|Estados Unidos|Hattiesburg Laurel|M|
+PIH|Pocatello|ID|Estados Unidos|Pocatello|M|
+PIR|Pierre|SD|Estados Unidos|Pierre|M|
+PIS|Poitiers/Biard||França|Poitiers-Biard|M|
+PIU|Piura||Peru|PAF Captain Guillermo Concha Iberico|M|
+PIX|Pico Island||Portugal|Pico|M|
+PIZ|Point Lay|AK|Estados Unidos|Point Lay LRRS|M|
+PJM|Puerto Jimenez||Costa Rica|Puerto Jimenez|M|
+PKB|Parkersburg (Williamstown)|WV|Estados Unidos|Mid Ohio Valley|M|
+PKE|Parkes|NSW|Austrália|Parkes|M|
+PKR|Pokhara||Nepal|Pokhara Domestic|M|
+PKU|Pekanbaru||Indonésia|Sultan Syarif Kasim II International Airport / Roesmin Nurjadin AFB|M|
+PKV|Pskov||Rússia|Princess Olga Pskov|M|
+PKY|Palangkaraya||Indonésia|Tjilik Riwut|M|
+PLJ|Placencia||Belize|Placencia|M|
+PLM|Palembang||Indonésia|Sultan Mahmud Badaruddin II|M|
+PLN|Pellston|MI|Estados Unidos|Pellston Regional Airport of Emmet County|M|
+PLO|Port Lincoln|SA|Austrália|Port Lincoln|M|
+PLW|Palu||Indonésia|Mutiara - SIS Al-Jufrie|M|
+PMF|Parma (PR)||Itália|Parma|M|
+PMG|Ponta Porã|MS|Brasil|Ponta Porã|M|
+PMQ|Perito Moreno||Argentina|Perito Moreno Jalil Hamer|M|
+PMR|Palmerston North||Nova Zelândia|Palmerston North|M|
+PMW|Palmas|TO|Brasil|Brigadeiro Lysias Rodrigues|M|
+PMY|Puerto Madryn||Argentina|El Tehuelche|M|
+PNA|Pamplona||Espanha|Pamplona|M|
+PNI|Pohnpei Island||Micronésia|Pohnpei|M|
+PNL|Pantelleria (TP)||Itália|Pantelleria|M|
+PNP|Popondetta||Papua-Nova Guiné|Girua|M|
+PNT|Puerto Natales||Chile|Lieutenant Julio Gallardo|M|
+PNY|Puducherry (Pondicherry)||Índia|Pondicherry|M|
+PNZ|Petrolina|PE|Brasil|Senador Nilo Coelho|M|
+POL|Pemba||Moçambique|Pemba|M|
+POP|Puerto Plata||República Dominicana|Gregorio Luperon|M|
+POR|Pori||Finlândia|Pori|M|
+PPB|Presidente Prudente|SP|Brasil|Presidente Prudente|M|
+PPN|Popayán||Colômbia|Guillermo León Valencia|M|
+PPP|Proserpine|QLD|Austrália|Proserpine Whitsunday Coast|M|
+PQI|Presque Isle|ME|Estados Unidos|Presque Isle|M|
+PQQ|Port Macquarie|NSW|Austrália|Port Macquarie|M|
+PRA|Parana||Argentina|General Urquiza|M|
+PRC|Prescott|AZ|Estados Unidos|Prescott Regional Airport - Ernest A. Love Field|M|
+PRI|Praslin Island||Seicheles|Praslin Island|M|
+PRM|Portimão||Portugal|Portimão|M|
+PSC|Pasco|WA|Estados Unidos|Tri Cities|M|
+PSE|Ponce||Porto Rico|Mercedita|M|
+PSG|Petersburg|AK|Estados Unidos|Petersburg James A Johnson|M|
+PSM|Portsmouth|NH|Estados Unidos|Portsmouth International Airport at Pease|M|
+PSO|Chachagüí||Colômbia|Antonio Nariño|M|
+PSS|Posadas||Argentina|Libertador Gral D Jose De San Martin|M|
+PSU|Putussibau-Borneo Island||Indonésia|Pangsuma|M|
+PSZ|Puerto Suárez||Bolívia|Capitán Av. Salvador Ogaya G. airport|M|
+PTH|Port Heiden|AK|Estados Unidos|Port Heiden|M|
+PTJ|Portland Airport|VIC|Austrália|Portland|M|
+PTU|Platinum|AK|Estados Unidos|Platinum|M|
+PUB|Pueblo|CO|Estados Unidos|Pueblo Memorial|M|
+PUD|Puerto Deseado||Argentina|Puerto Deseado|M|
+PUF|Pau/Pyrénées (Uzein)||França|Pau Pyrénées|M|
+PUG|Port Augusta Airport|SA|Austrália|Port Augusta|M|
+PUU|Puerto Asís||Colômbia|Tres De Mayo|M|
+PUW|Pullman|WA|Estados Unidos|Pullman-Moscow|M|
+PUZ|Puerto Cabezas||Nicarágua|Puerto Cabezas|M|
+PVA|Providencia||Colômbia|El Embrujo|M|
+PVK|Preveza||Grécia|Aktion|M|
+PVU|Provo|UT|Estados Unidos|Provo Municipal|M|
+PWE|Apapelgino||Rússia|Pevek|M|
+PXM|Puerto Escondido|OAX|México|Puerto Escondido|M|
+PXO|Vila Baleira||Portugal|Porto Santo|M|
+PXR|Surin||Tailândia|Surin|M|
+PXU|Pleiku||Vietnã|Pleiku|M|
+PYJ|Yakutia||Rússia|Polyarny|M|
+PZB|Pietermaritzburg||África do Sul|Pietermaritzburg|M|
+PZH|Fort Sandeman||Paquistão|Zhob|M|
+PZI|Panzhihua (Renhe)||China|Panzhihua Bao'anying|M|
+QBC|Bella Coola|BC|Canadá|Bella Coola|M|
+QOW|Owerri||Nigéria|Sam Mbakwe International Cargo|M|
+QRW|Okpe||Nigéria|Warri|M|
+QSF|Sétif||Argélia|Ain Arnat|M|
+QSR|Salerno||Itália|Salerno Costa d'Amalfi|M|
+QSZ|Shache||China|Shache|M|
+QUO|Uyo||Nigéria|Akwa Ibom|M|
+RAB|Kokopo||Papua-Nova Guiné|Tokua|M|
+RAE|Arar||Arábia Saudita|Arar Domestic|M|
+RAH|Rafha||Arábia Saudita|Rafha Domestic|M|
+RAO|Ribeirão Preto|SP|Brasil|Leite Lopes|M|
+RAP|Rapid City|SD|Estados Unidos|Rapid City|M|
+RAS|Rasht||Irã|Sardar-e-Jangal|M|
+RBY|Ruby|AK|Estados Unidos|Ruby|M|
+RCB|Richards Bay||África do Sul|Richards Bay|M|
+RCH|Riohacha||Colômbia|Almirante Padilla|M|
+RDD|Redding|CA|Estados Unidos|Redding Municipal|M|
+RDM|Redmond|OR|Estados Unidos|Roberts Field|M|
+RDO|Radom||Polônia|Warsaw Radom|M|
+RDP|Durgapur||Índia|Kazi Nazrul Islam|M|
+RDZ|Rodez/Marcillac||França|Rodez–Aveyron|M|
+REG|Reggio Calabria||Itália|Reggio Calabria|M|
+REL|Rawson||Argentina|Almirante Marco Andres Zar|M|
+REN|Orenburg||Rússia|Orenburg Central|M|
+RER|Retalhuleu||Guatemala|Retalhuleu|M|
+REW|Rewa||Índia|Rewa Airport, Chorhata, REWA|M|
+REX|Reynosa|TAM|México|General Lucio Blanco|M|
+RFD|Chicago/Rockford|IL|Estados Unidos|Chicago Rockford|M|
+RFP|Uturoa||Polinésia Francesa|Raiatea|M|
+RGA|Rio Grande||Argentina|Gobernador Ramón Trejo Noel|M|
+RGI|Rangiroa Airport||Polinésia Francesa|Rangiroa|M|
+RGO|Hoemun-ri||Coreia do Norte|Orang (Chongjin)|M|
+RHD|Termas de Río Hondo||Argentina|Termas de Río Hondo international|M|
+RHI|Rhinelander|WI|Estados Unidos|Rhinelander Oneida County|M|
+RIA|Santa Maria|RS|Brasil|Santa Maria|M|
+RIB|Riberalta||Bolívia|Capitán Av. Selin Zeitun Lopez|M|
+RIS|Rishiri||Japão|Rishiri|M|
+RIW|Riverton|WY|Estados Unidos|Central Wyoming|M|
+RIZ|Rizhao (Donggang)||China|Rizhao Shanzihe|M|
+RJA|Madhurapudi||Índia|Rajahmundry|M|
+RJH|Rajshahi||Bangladesh|Shah Makhdum|M|
+RJL|Logroño||Espanha|Logroño-Agoncillo|M|
+RJN|Rafsanjan||Irã|Rafsanjan|M|
+RKD|Rockland|ME|Estados Unidos|Knox County|M|
+RKE|Roskilde||Dinamarca|Copenhagen Roskilde|M|
+RKS|Rock Springs|WY|Estados Unidos|Southwest Wyoming|M|
+RKV|Reykjavík||Islândia|Reykjavík Domestic|M|
+RLG|Laage||Alemanha|Rostock-Laage|M|
+RLK|Bayannur||China|Bayannur Tianjitai|M|
+RMA|Roma|QLD|Austrália|Roma|M|
+RMZ|Tobolsk||Rússia|Tobolsk Remezov|M|
+RNB|Ronneby||Suécia|Ronneby|M|
+RNJ|Yoron||Japão|Yoron|M|
+RNN|Rønne||Dinamarca|Bornholm|M|
+RNS|Saint-Jacques-de-la-Lande, Ille-et-Vilaine||França|Rennes-Saint-Jacques|M|
+ROA|Roanoke|VA|Estados Unidos|Roanoke–Blacksburg|M|
+ROI|Roi Et||Tailândia|Roi Et|M|
+ROK|Rockhampton|QLD|Austrália|Rockhampton|M|
+ROO|Rondonópolis|MT|Brasil|Maestro Marinho Franco|M|
+ROT|Rotorua||Nova Zelândia|Rotorua|M|
+ROW|Roswell|NM|Estados Unidos|Roswell Air Center|M|
+RPR|Raipur||Índia|Swami Vivekananda|M|
+RQA|Ruoqiang Town||China|Ruoqiang Loulan|M|
+RRG|Port Mathurin||Maurício|Sir Charles Gaetan Duval|M|
+RRS|Røros||Noruega|Røros|M|
+RSA|Santa Rosa||Argentina|Santa Rosa|M|
+RSD|Rock Sound||Bahamas|Rock Sound|M|
+RST|Rochester|MN|Estados Unidos|Rochester|M|
+RSU|Yeosu||Coreia do Sul|Yeosu|M|
+RUA|Arua||Uganda|Arua|M|
+RUR|Rurutu Airport||Polinésia Francesa|Rurutu|M|
+RUT|Rutland|VT|Estados Unidos|Rutland - Southern Vermont|M|
+RVK|Rørvik||Noruega|Rørvik Airport, Ryum|M|
+RVY|Rivera/Santana do Livramento||Uruguai|Pres. Gral. Óscar D. Gestido Binational|M|
+RXS|Roxas City||Filipinas|Roxas|M|
+RYK|Rahim Yar Khan||Paquistão|Shaikh Zaid|M|
+RZR|Ramsar||Irã|Ramsar|M|
+RZV|Rize||Turquia|Rize–Artvin|M|
+SAB|Zion's Hill||Países Baixos Caribenhos|Juancho E. Yrausquin|M|
+SAF|Santa Fe|NM|Estados Unidos|Santa Fe Municipal|M|
+SAQ|Andros Island||Bahamas|San Andros|M|
+SBA|Santa Barbara|CA|Estados Unidos|Santa Barbara Municipal|M|
+SBH|Gustavia||São Bartolomeu|St. Jean|M|
+SBN|South Bend|IN|Estados Unidos|South Bend|M|
+SBP|San Luis Obispo|CA|Estados Unidos|San Luis County|M|
+SBT|Sabetta||Rússia|Sabetta|M|
+SBW|Sibu||Malásia|Sibu|M|
+SBY|Salisbury|MD|Estados Unidos|Salisbury Ocean City Wicomico|M|
+SCC|Deadhorse|AK|Estados Unidos|Deadhorse|M|
+SCE|State College|PA|Estados Unidos|State College|M|
+SCK|Stockton|CA|Estados Unidos|Stockton Metropolitan|M|
+SCN|Saarbrücken||Alemanha|Saarbrücken|M|
+SCT|Mori||Iêmen|Socotra|M|
+SCW|Syktyvkar||Rússia|Syktyvkar|M|
+SDD|Lubango||Angola|Lubango Mukanka|M|
+SDE|Santiago del Estero||Argentina|Vicecomodoro Angel D. La Paz Aragonés|M|
+SDG|Sanandaj Airport||Irã|Sanandaj|M|
+SDK|Sandakan||Malásia|Sandakan|M|
+SDL|Sundsvall/ Härnösand||Suécia|Sundsvall-Härnösand|M|
+SDP|Sand Point|AK|Estados Unidos|Sand Point|M|
+SDR|Santander||Espanha|Seve Ballesteros-Santander|M|
+SDS|Sado||Japão|Sado|M|
+SDW|Chipi||Índia|Sindhudurg|M|
+SDY|Sidney|MT|Estados Unidos|Sidney - Richland|M|
+SEB|Sabha||Líbia|Sabha|M|
+SEK|Srednekolymsk||Rússia|Srednekolymsk|M|
+SEN|Southend-on-Sea, Essex||Reino Unido|London Southend|M|
+SFA|Sfax||Tunísia|Sfax Thyna|M|
+SFG|Grand Case||São Martinho|Grand Case-l'Espérance|M|
+SFJ|Kangerlussuaq||Groenlândia|Kangerlussuaq|M|
+SFN|Santa Fe||Argentina|Sauce Viejo|M|
+SFT|Skellefteå||Suécia|Skellefteå|M|
+SGD|Sønderborg||Dinamarca|Sønderborg|M|
+SGF|Springfield|MO|Estados Unidos|Springfield Branson|M|
+SGU|St George|UT|Estados Unidos|St George|M|
+SHB|Nakashibetsu||Japão|Nakashibetsu|M|
+SHD|Weyers Cave|VA|Estados Unidos|Shenandoah Valley|M|
+SHI|Miyakojima||Japão|Shimojishima|M|
+SHL|Shillong||Índia|Shillong|M|
+SHM|Shirahama||Japão|Nanki Shirahama|M|
+SHR|Sheridan|WY|Estados Unidos|Sheridan County|M|
+SHS|Jingzhou (Shashi)||China|Jingzhou Shashi|M|
+SHV|Shreveport|LA|Estados Unidos|Shreveport|M|
+SHW|Sharurah||Arábia Saudita|Sharurah Domestic|M|
+SIG|San Juan||Porto Rico|Fernando Luis Ribas Dominicci|M|
+SIS|Sishen||África do Sul|Sishen|M|
+SIT|Sitka|AK|Estados Unidos|Sitka Rocky Gutierrez|M|
+SJE|San José Del Guaviare||Colômbia|Jorge E. Gonzalez Torres|M|
+SJI|San Jose||Filipinas|San Jose|M|
+SJK|São José dos Campos|SP|Brasil|Professor Urbano Ernesto Stumpf|M|
+SJL|São Gabriel da Cachoeira|AM|Brasil|São Gabriel da Cachoeira|M|
+SJP|São José do Rio Preto|SP|Brasil|Prof. Eribelto Manoel Reino State|M|
+SJT|San Angelo|TX|Estados Unidos|San Angelo Regional Mathis Field|M|
+SJZ|Velas||Portugal|São Jorge|M|
+SKN|Hadsel||Noruega|Stokmarknes Airport, Skagen|M|
+SKZ|Sukkur||Paquistão|Begum Nusrat Bhutto International Airport Sukkur|M|
+SLD|Sliač||Eslováquia|Sliač|M|
+SLE|Salem|OR|Estados Unidos|Salem-Willamette Valley Airport/McNary Field|M|
+SLK|Saranac Lake|NY|Estados Unidos|Adirondack|M|
+SLM|Salamanca||Espanha|Salamanca|M|
+SLN|Salina|KS|Estados Unidos|Salina Municipal|M|
+SLP|San Luis Potosí|SLP|México|Ponciano Arriaga|M|
+SLU|Castries||Santa Lúcia|George F. L. Charles|M|
+SLW|Saltillo|COA|México|Plan de Guadalupe|M|
+SLY|Salekhard||Rússia|Salekhard|M|
+SMA|Vila do Porto||Portugal|Santa Maria|M|
+SMI|Samos Island||Grécia|Samos|M|
+SML|Stella Maris||Bahamas|Stella Maris|M|
+SMN|Salmon|ID|Estados Unidos|Lemhi County|M|
+SMR|Santa Marta||Colômbia|Simón Bolívar|M|
+SMS|Vohilava||Madagascar|Sainte Marie|M|
+SMW|Smara||Saara Ocidental|Smara|M|
+SMX|Santa Maria|CA|Estados Unidos|Santa Maria Public Airport Captain G Allan Hancock Field|M|
+SNB|Milikapiti|NT|Austrália|Snake Bay|M|
+SNE|Preguiça||Cabo Verde|Preguiça|M|
+SNO|Sakon Nakhon Airport||Tailândia|Sakon Nakhon|M|
+SNP|St Paul Island|AK|Estados Unidos|St Paul Island|M|
+SNV|Santa Elena de Uairén||Venezuela|Santa Elena de Uairén|M|
+SNW|Thandwe||Mianmar (Birmânia)|Thandwe|M|
+SOB|Sármellék||Hungria|Hévíz–Balaton|M|
+SOJ|Sørkjosen||Noruega|Sørkjosen|M|
+SOM|El Tigre||Venezuela|San Tomé|M|
+SON|Luganville||Vanuatu|Santo Pekoa|M|
+SOQ|Sorong||Indonésia|Domine Eduard Osok|M|
+SOU|Southampton||Reino Unido|Southampton|M|
+SOW|Show Low|AZ|Estados Unidos|Show Low|M|
+SPC|Sta Cruz de la Palma, La Palma Island||Espanha|La Palma|M|
+SPD|Saidpur||Bangladesh|Saidpur|M|
+SPI|Springfield|IL|Estados Unidos|Abraham Lincoln Capital|M|
+SPN|I Fadang, Saipan||Ilhas Marianas do Norte|Saipan|M|
+SPP|Menongue||Angola|Menongue|M|
+SPR|San Pedro||Belize|John Greif II|M|
+SPS|Wichita Falls|TX|Estados Unidos|Wichita Falls Municipal Airport / Sheppard Air Force Base|M|
+SPY|San Pedro Airport||Costa do Marfim|San Pedro|M|
+SQD|Shangrao (Hengfeng)||China|Shangrao Sanqingshan|M|
+SQG|Sintang||Indonésia|Tebelian|M|
+SQJ|Sanming (Sha)||China|Sanming Shaxian|M|
+SQL|San Carlos|CA|Estados Unidos|San Carlos|M|
+SRP|Leirvik||Noruega|Stord Airport, Sørstokken|M|
+SRT|Soroti||Uganda|Soroti|M|
+SRY|Sari||Irã|Sari Dasht-e Naz|M|
+SRZ|Santa Cruz||Bolívia|El Trompillo|M|
+SSJ|Alstahaug||Noruega|Sandnessjøen Airport, Stokka|M|
+SST|Santa Teresita||Argentina|Santa Teresita|M|
+SSY|Mbanza Congo||Angola|Mbanza Congo|M|
+STC|Saint Cloud|MN|Estados Unidos|Saint Cloud|M|
+STD|Santo Domingo||Venezuela|Mayor Buenaventura Vivas|M|
+STG|St George|AK|Estados Unidos|St George|M|
+STM|Santarém|PA|Brasil|Santarém - Maestro Wilson Fonseca|M|
+STS|Santa Rosa|CA|Estados Unidos|Charles M. Schulz Sonoma County|M|
+STW|Stavropol||Rússia|Stavropol Shpakovskoye|M|
+STX|Christiansted||Ilhas Virgens Americanas|Henry E. Rohlsen|M|
+SUG|Surigao City||Filipinas|Surigao|M|
+SUJ|Satu Mare||Romênia|Satu Mare|M|
+SUN|Hailey|ID|Estados Unidos|Friedman Memorial|M|
+SUX|Sioux City|IA|Estados Unidos|Sioux Gateway Airport / Brigadier General Bud Day Field|M|
+SVA|Savoonga|AK|Estados Unidos|Savoonga|M|
+SVB|Sambava||Madagascar|Sambava|M|
+SVC|Silver City|NM|Estados Unidos|Grant County|M|
+SVI|San Vicente Del Caguán||Colômbia|Eduardo Falla Solano|M|
+SVJ|Svolvær||Noruega|Svolvær Airport, Helle|M|
+SVL|Savonlinna||Finlândia|Savonlinna|M|
+SVZ|San Antonio del Tachira||Venezuela|Juan Vicente Gómez|M|
+SWF|Newburgh|NY|Estados Unidos|New York Stewart|M|
+SWO|Stillwater|OK|Estados Unidos|Stillwater|M|
+SYO|Shonai||Japão|Shonai|M|
+SYQ|San Jose||Costa Rica|Tobías Bolaños|M|
+SYS|Saskylakh||Rússia|Saskylakh|M|
+SYY|Stornoway, Western Isles||Reino Unido|Stornoway|M|
+SZA|Soyo||Angola|Soyo|M|
+SZF|Samsun||Turquia|Samsun-Çarşamba|M|
+SZH|Shuozhou||China|Shuozhou Zirun|M|
+SZK|Skukuza||África do Sul|Skukuza|M|
+SZY|Szymany||Polônia|Olsztyn-Mazury|M|
+TAC|Tacloban City||Filipinas|Daniel Z. Romualdez|M|
+TAH|Tanna Island||Vanuatu|Whitegrass|M|
+TAI|Taiz||Iêmen|Taiz|M|
+TAM|Ciudad Madero|TAM|México|General Francisco Javier Mina|M|
+TAP|Tapachula|CHP|México|Tapachula|M|
+TAT|Poprad||Eslováquia|Poprad-Tatry|M|
+TAY|Tartu||Estônia|Tartu|M|
+TBB|Tuy Hoa||Vietnã|Dong Tac|M|
+TBH|Tablas Island||Filipinas|Tugdan|M|
+TBI|Cat Island||Bahamas|New Bight|M|
+TBJ|Tabarka||Tunísia|Tabarka-Aïn Draham|M|
+TBN|Fort Leonard Wood|MO|Estados Unidos|Waynesville-St. Robert Regional Airport-Forney Field|M|
+TBP|Tumbes||Peru|Captain Pedro Canga Rodríguez|M|
+TBT|Tabatinga|AM|Brasil|Tabatinga|M|
+TCA|Tennant Creek|NT|Austrália|Tennant Creek|M|
+TCB|Treasure Cay||Bahamas|Treasure Cay|M|
+TCO|Tumaco||Colômbia|La Florida|M|
+TCP|Taba||Egito|Taba|M|
+TCQ|Tacna||Peru|Coronel FAP Carlos Ciriani Santa Rosa|M|
+TCZ|Baoshan (Tengchong)||China|Tengchong Tuofeng|M|
+TDD|Trinidad||Bolívia|Teniente Av. Jorge Henrich Arauz|M|
+TDK|Taldykorgan||Cazaquistão|Taldykorgan|M|
+TDX|Laem Ngop||Tailândia|Trat|M|
+TEB|Teterboro|NJ|Estados Unidos|Teterboro|M|
+TEE|Tébessi||Argélia|Cheikh Larbi Tébessi|M|
+TEN|Tongren (Daxing)||China|Tongren Fenghuang|M|
+TEQ|Çorlu||Turquia|Tekirdağ Çorlu|M|
+TER|Praia da Vitória||Portugal|Lajes|M|
+TEX|Telluride|CO|Estados Unidos|Telluride|M|
+TEZ|Tezpur Airport||Índia|Tezpur|M|
+TFF|Tefé|AM|Brasil|Tefé|M|
+TGG|Kuala Terengganu||Malásia|Sultan Mahmud|M|
+TGJ|Tiga||Nova Caledônia|Tiga|M|
+TGM|Recea||Romênia|Târgu Mureş Transilvania|M|
+TGO|Tongliao||China|Tongliao|M|
+TGR|Touggourt||Argélia|Touggourt Sidi Madhi|M|
+TGT|Tanga||Tanzânia|Tanga|M|
+TGU|Tegucigalpa||Honduras|Toncontín|M|
+TGZ|Tuxtla Gutiérrez|CHP|México|Angel Albino Corzo|M|
+THE|Teresina|PI|Brasil|Senador Petrônio Portela|M|
+THG|Biloela|QLD|Austrália|Thangool|M|
+THL|Tachileik||Mianmar (Birmânia)|Tachileik|M|
+THN|Trollhättan||Suécia|Trollhättan-Vänersborg|M|
+THQ|Tianshui (Maiji)||China|Tianshui Maijishan|M|
+THS|Sukhothai Airport||Tailândia|Sukhothai|M|
+TIH|Tuherahera||Polinésia Francesa|Tikehau|M|
+TIM|Timika||Indonésia|Mozes Kilangin|M|
+TIN|Tindouf||Argélia|Tindouf|M|
+TIQ|Tinian Island||Ilhas Marianas do Norte|Francisco Manglona Borja / Tinian|M|
+TIU|Timaru Airport||Nova Zelândia|Timaru|M|
+TIV|Tivat||Montenegro|Tivat|M|
+TIW|Tacoma|WA|Estados Unidos|Tacoma Narrows|M|
+TJA|Tarija||Bolívia|Capitan Oriel Lea Plaza|M|
+TJG|Tanta-Tabalong||Indonésia|Warukin|M|
+TJH|Toyooka||Japão|Konotori Tajima|M|
+TJK|Tokat||Turquia|Tokat|M|
+TKD|Sekondi-Takoradi||Gana|Takoradi|M|
+TKF|Truckee|CA|Estados Unidos|Truckee Tahoe|M|
+TKG|Bandar Lampung||Indonésia|Radin Inten II|M|
+TKN|Amagi||Japão|Tokunoshima|M|
+TKP|Takapoto Airport||Polinésia Francesa|Takapoto|M|
+TKX|Takaroa Airport||Polinésia Francesa|Takaroa|M|
+TLE|Toliara||Madagascar|Toliara|M|
+TLH|Tallahassee|FL|Estados Unidos|Tallahassee|M|
+TLN|Hyères, Var||França|Toulon-Hyères|M|
+TLQ|Turpan||China|Turpan Jiaohe|M|
+TME|Tame||Colômbia|Gustavo Vargas|M|
+TMH|Tanah Merah||Indonésia|Tanah Merah|M|
+TMJ|Termez||Uzbequistão|Termez|M|
+TMT|Oriximiná|PA|Brasil|Trombetas|M|
+TMW|Tamworth|NSW|Austrália|Tamworth|M|
+TMX|Timimoun||Argélia|Timimoun|M|
+TND|Trinidad||Cuba|Alberto Delgado|M|
+TNE|Tanegashima||Japão|New Tanegashima|M|
+TNH|Tonghua||China|Tonghua Sanyuanpu|M|
+TNJ|Tanjung Pinang-Bintan Island||Indonésia|Raja Haji Fisabilillah|M|
+TOD|Tioman Island||Malásia|Tioman|M|
+TOE|Tozeur||Tunísia|Tozeur Nefta|M|
+TOL|Toledo|OH|Estados Unidos|Eugene F. Kranz Toledo Express|M|
+TOU|Touho||Nova Caledônia|Touho|M|
+TOY|Toyama||Japão|Toyama Kitokito|M|
+TPJ|Taplejung||Nepal|Taplejung|M|
+TPP|Tarapoto||Peru|Cadete FAP Guillermo Del Castillo Paredes|M|
+TPQ|Tepic|NAY|México|Amado Nervo|M|
+TPS|Trapani (TP)||Itália|Vincenzo Florio Airport Trapani-Birgi|M|
+TRA|Tarama||Japão|Tarama|M|
+TRC|Torreón|COA|México|Francisco Sarabia Tinoco|M|
+TRE|Balemartine, Argyll and Bute||Reino Unido|Tiree|M|
+TRG|Tauranga||Nova Zelândia|Tauranga|M|
+TRI|Blountville|TN|Estados Unidos|Tri-Cities Regional TN/VA|M|
+TRK|Tarakan||Indonésia|Juwata International Airport / Suharnoko Harbani AFB|M|
+TRR|Trincomalee||Sri Lanka|China Bay|M|
+TRT|Toraja||Indonésia|Toraja|M|
+TSJ|Tsushima||Japão|Tsushima|M|
+TSM|Taos|NM|Estados Unidos|Taos|M|
+TST|Trang||Tailândia|Trang|M|
+TSV|Townsville|QLD|Austrália|Townsville Airport / RAAF Base Townsville|M|
+TTA|Tan Tan||Marrocos|Tan Tan|M|
+TTE|Ternate||Indonésia|Sultan Babullah|M|
+TTJ|Tottori||Japão|Tottori Sand Dunes Conan|M|
+TTN|Ewing Township|NJ|Estados Unidos|Trenton Mercer|M|
+TTT|Taitung City||Taiwan|Taitung|M|
+TUA|Tulcán||Equador|Lieutenant Colonel Luis A. Mantilla|M|
+TUB|Tubuai Airport||Polinésia Francesa|Tubuai|M|
+TUF|Tours, Indre-et-Loire||França|Tours Val de Loire|M|
+TUG|Tuguegarao City||Filipinas|Tuguegarao|M|
+TUI|Turaif||Arábia Saudita|Turaif Domestic|M|
+TUO|Taupo||Nova Zelândia|Taupo|M|
+TUP|Tupelo|MS|Estados Unidos|Tupelo|M|
+TUR|Tucuruí|PA|Brasil|Tucuruí|M|
+TVC|Traverse City|MI|Estados Unidos|Cherry Capital|M|
+TVF|Thief River Falls|MN|Estados Unidos|Thief River Falls|M|
+TVT|Tashkent||Uzbequistão|Tashkent-Khumo|M|
+TVY|Dawei||Mianmar (Birmânia)|Dawei|M|
+TWF|Twin Falls|ID|Estados Unidos|Joslin Field Magic Valley|M|
+TWT|Bongao||Filipinas|Sanga Sanga|M|
+TWU|Tawau||Malásia|Tawau|M|
+TXE|Takengon||Indonésia|Rembele|M|
+TXK|Texarkana|AR|Estados Unidos|Texarkana Regional Airport (Webb Field)|M|
+TYF|Torsby||Suécia|Torsby|M|
+TYL|Talara||Peru|Captain Victor Montes Arias|M|
+TYR|Tyler|TX|Estados Unidos|Tyler Pounds|M|
+TZA|Belize City||Belize|Sir Barry Bowen Municipal|M|
+TZN|Andros||Bahamas|Congo Town|M|
+TZX|Trabzon||Turquia|Trabzon|M|
+UAI|Suai||Timor-Leste|Commander in Chief of FALINTIL, Kay Rala Xanana Gusmão,|M|
+UAQ|San Juan||Argentina|Domingo Faustino Sarmiento|M|
+UAR|Bouarfa||Marrocos|Bouarfa|M|
+UBA|Uberaba|MG|Brasil|Mário de Almeida Franco|M|
+UBJ|Ube||Japão|Yamaguchi Ube|M|
+UBP|Ubon Ratchathani||Tailândia|Ubon Ratchathani|M|
+UCB|Ulanqab||China|Ulanqab Jining|M|
+UCT|Ukhta||Rússia|Ukhta|M|
+UDI|Uberlândia|MG|Brasil|Ten. Cel. Aviador César Bombonato|M|
+UDR|Udaipur||Índia|Maharana Pratap|M|
+UEL|Quelimane||Moçambique|Quelimane|M|
+UEO|Kumejima||Japão|Kumejima|M|
+UGA|Bulgan||Mongólia|Bulgan|M|
+UGU|Bilogai||Indonésia|Bilorai|M|
+UIB|Quibdó||Colômbia|El Caraño|M|
+UIH|Quy Nohn||Vietnã|Phu Cat|M|
+UIN|Quincy|IL|Estados Unidos|Quincy Regional Airport Baldwin Field|M|
+UKE|Bhawanipatna||Índia|Utkela|M|
+UKX|Ust-Kut||Rússia|Ust-Kut|M|
+ULG|Ölgii||Mongólia|Ölgii Mongolei|M|
+ULK|Lensk||Rússia|Lensk|M|
+ULO|Ulaangom||Mongólia|Ulaangom|M|
+ULP|Quilpie Airport|QLD|Austrália|Quilpie|M|
+ULU|Gulu||Uganda|Gulu|M|
+ULV|Ulyanovsk||Rússia|Ulyanovsk Baratayevka|M|
+ULY|Cherdakly||Rússia|Ulyanovsk Vostochny|M|
+UNI|Union Island||São Vicente e Granadinas|Union Island|M|
+UNK|Unalakleet|AK|Estados Unidos|Unalakleet|M|
+UNN|Ranong||Tailândia|Ranong|M|
+UPN|Uruapan|MIC|México|Uruapan - Licenciado y General Ignacio Lopez Rayon|M|
+URE|Kuressaare||Estônia|Kuressaare|M|
+URG|Uruguaiana|RS|Brasil|Rubem Berta|M|
+URJ|Uray||Rússia|Uray|M|
+URT|Surat Thani||Tailândia|Surat Thani|M|
+URY|Gurayat||Arábia Saudita|Gurayat Domestic|M|
+USA|Concord|NC|Estados Unidos|Concord-Padgett|M|
+USH|Ushuaia||Argentina|Ushuaia - Malvinas Argentinas|M|
+USK|Usinsk||Rússia|Usinsk|M|
+USN|Ulsan||Coreia do Sul|Ulsan|M|
+USR|Ust-Nera||Rússia|Ust-Nera|M|
+UST|St Augustine|FL|Estados Unidos|Northeast Florida|M|
+USU|Coron||Filipinas|Francisco B. Reyes (Busuanga)|M|
+UTN|Upington||África do Sul|Upington|M|
+UTO|Utopia Creek|AK|Estados Unidos|Indian Mountain LRRS|M|
+UTT|Mthatha||África do Sul|K. D. Matanzima|M|
+UUA|Bugulma||Rússia|Bugulma|M|
+UVE|Ouvéa||Nova Caledônia|Ouvéa|M|
+UYL|Nyala||Sudão|Nyala|M|
+UYN|Yulin||China|Yulin Yuyang|M|
+VAI|Vanimo||Papua-Nova Guiné|Vanimo|M|
+VAM|Maamigili||Maldivas|Villa International Airport Maamigili|M|
+VAN|Van||Turquia|Van Ferit Melen|M|
+VAQ|Vanavara||Rússia|Vanavara|M|
+VAS|Sivas||Turquia|Sivas Nuri Demirağ|M|
+VAW|Vardø||Noruega|Vardø Airport, Svartnes|M|
+VBS|Montichiari (BS)||Itália|Brescia Gabriele d'Annunzio|M|
+VCS|Con Dao||Vietnã|Con Dao|M|
+VCT|Victoria|TX|Estados Unidos|Victoria|M|
+VDC|Vitória da Conquista|BA|Brasil|Glauber de Andrade Rocha|M|
+VDE|El Hierro Island||Espanha|El Hierro|M|
+VDH|Dong Hoi||Vietnã|Dong Hoi|M|
+VDM|Viedma / Carmen de Patagones||Argentina|Gobernador Castello|M|
+VDO|Van Don||Vietnã|Van Don|M|
+VDS|Vadsø||Noruega|Vadsø|M|
+VDZ|Valdez|AK|Estados Unidos|Valdez Pioneer Field|M|
+VEL|Vernal|UT|Estados Unidos|Vernal|M|
+VEO|Severo-Yeniseysk||Rússia|Severo-Yeniseysk|M|
+VGO|Vigo||Espanha|Vigo|M|
+VHM|Vilhelmina||Suécia|Vilhelmina South Lapland|M|
+VIG|El Vigía||Venezuela|Juan Pablo Pérez Alfonso|M|
+VII|Vinh||Vietnã|Vinh|M|
+VIJ|Spanish Town||Ilhas Virgens Britânicas|Virgin Gorda|M|
+VIT|Alava||Espanha|Vitoria|M|
+VKG|Rach Gia||Vietnã|Rach Gia|M|
+VKT|Vorkuta||Rússia|Vorkuta|M|
+VLD|Valdosta|GA|Estados Unidos|Valdosta|M|
+VLL|Valladolid||Espanha|Valladolid|M|
+VLV|Valera||Venezuela|Dr. Antonio Nicolás Briceño|M|
+VMU|Baimuru||Papua-Nova Guiné|Baimuru|M|
+VNX|Vilanculo||Moçambique|Vilankulo|M|
+VOL|Nea Anchialos||Grécia|Nea Anchialos|M|
+VOZ|Voronezh||Rússia|Voronezh|M|
+VPE|Ngiva||Angola|Ngjiva Pereira|M|
+VPN|Vopnafjörður||Islândia|Vopnafjörður|M|
+VPS|Valparaiso|FL|Estados Unidos|Destin-Fort Walton Beach|M|
+VPY|Chimoio||Moçambique|Chimoio|M|
+VQS|Vieques||Porto Rico|Antonio Rivera Rodriguez|M|
+VRB|Vero Beach|FL|Estados Unidos|Vero Beach|M|
+VRC|Virac||Filipinas|Virac|M|
+VRL|Vila Real||Portugal|Vila Real|M|
+VSE|Viseu||Portugal|Aerodromo Goncalves Lobato (Viseu Airport)|M|
+VTU|Las Tunas||Cuba|Hermanos Ameijeiras|M|
+VUP|Valledupar||Colômbia|Alfonso López Pumarejo|M|
+VUS|Velikiy Ustyug||Rússia|Velikiy Ustyug|M|
+VVC|Villavicencio||Colômbia|Vanguardia|M|
+VVZ|Illizi||Argélia|Illizi Takhamalt|M|
+VXC|Lichinga||Moçambique|Lichinga|M|
+VXO|Växjö||Suécia|Växjö Kronoberg|M|
+VYI|Vilyuisk||Rússia|Vilyuisk|M|
+WAE|Wadi Al Dawasir||Arábia Saudita|Wadi Al Dawasir Domestic|M|
+WAG|Wanganui||Nova Zelândia|Wanganui|M|
+WBM|Wapenamanda||Papua-Nova Guiné|Wapenamanda|M|
+WDS|Shiyan (Maojian)||China|Shiyan Wudangshan|M|
+WEF|Weifang (Kuiwen)||China|Weifang Nanyuan|M|
+WEH|Weihai||China|Weihai Dashuibo|M|
+WEI|Weipa|QLD|Austrália|Weipa|M|
+WGA|Forest Hill|NSW|Austrália|Wagga Wagga|M|
+WGE|Walgett Airport|NSW|Austrália|Walgett|M|
+WGN|Shaoyang (Wugang)||China|Shaoyang Wugang|M|
+WHA|Wuhu||China|Wuhu Xuanzhou|M|
+WHK|Whakatāne||Nova Zelândia|Whakatāne|M|
+WIC|Wick||Reino Unido|Wick John O'Groats|M|
+WIL|Nairóbi||Quênia|Nairobi Wilson|M|Nairobi
+WIN|Winton Airport|QLD|Austrália|Winton|M|
+WJR|Wajir||Quênia|Wajir|M|
+WJU|Wonju||Coreia do Sul|Wonju Airport / Hoengseong Air Base (K-38/K-46)|M|
+WKA|Wanaka||Nova Zelândia|Wanaka|M|
+WKJ|Wakkanai||Japão|Wakkanai|M|
+WKK|Aleknagik|AK|Estados Unidos|Aleknagik / New|M|
+WMN|Maroantsetra||Madagascar|Maroantsetra|M|
+WMT|Zunyi||China|Zunyi Maotai|M|
+WMX|Wamena||Indonésia|Wamena|M|
+WNI|Wangi-wangi Island||Indonésia|Matahora|M|
+WNP|Naga||Filipinas|Naga|M|
+WNR|Windorah|QLD|Austrália|Windorah|M|
+WNS|Nawabashah||Paquistão|Shaheed Benazirabad|M|
+WOS|Wonsan||Coreia do Norte|Wonsan Kalma|M|
+WRE|Whangarei||Nova Zelândia|Whangarei|M|
+WRG|Wrangell|AK|Estados Unidos|Wrangell|M|
+WST|Westerly|RI|Estados Unidos|Westerly State|M|
+WSZ|Westport||Nova Zelândia|Westport|M|
+WUA|Wuhai||China|Wuhai|M|
+WUN|Wiluna Airport|WA|Austrália|Wiluna|M|
+WUS|Wuyishan||China|Nanping Wuyishan|M|
+WUU|Wau||Sudão do Sul|Wau|M|
+WUZ|Tangbu||China|Wuzhou Xijiang|M|
+WWK|Wewak||Papua-Nova Guiné|Wewak|M|
+WYA|Whyalla|SA|Austrália|Whyalla|M|
+WYS|West Yellowstone|MT|Estados Unidos|Yellowstone|M|
+XAI|Xinyang||China|Xinyang Minggang|M|
+XAP|Chapecó|SC|Brasil|Serafin Enoss Bertaso|M|
+XCH|Flying Fish Cove||Ilha Christmas|Christmas Island|M|
+XCR|Chalons en Champagne||França|Chalons Vatry airport|M|
+XFN|Xiangyang (Xiangzhou)||China|Xiangyang Liuji|M|
+XIC|Liangshan (Xichang)||China|Xichang Qingshan|M|
+XIL|Xilinhot||China|Xilinhot|M|
+XKS|Kasabonika|ON|Canadá|Kasabonika|M|
+XMH|Manihi Airport||Polinésia Francesa|Manihi|M|
+XMS|Macas||Equador|Coronel E Carvajal|M|
+XNA|Fayetteville/Springdale/Rogers|AR|Estados Unidos|Northwest Arkansas|M|Bentonville
+XQP|Quepos||Costa Rica|Quepos Managua|M|
+XQU|Qualicum Beach|BC|Canadá|Qualicum Beach|M|
+XRY|Jerez de la Frontera||Espanha|Jerez|M|
+XSC|South Caicos||Ilhas Turcas e Caicos|South Caicos|M|
+XSP|Seletar||Singapura|Seletar|M|
+XTG|Thargomindah|QLD|Austrália|Thargomindah|M|
+XUZ|Xuzhou||China|Xuzhou Guanyin|M|
+XWA|Williston|ND|Estados Unidos|Williston Basin|M|
+YAA|Anahim Lake|BC|Canadá|Anahim Lake|M|
+YAG|Fort Frances|ON|Canadá|Fort Frances Municipal|M|
+YAK|Yakutat|AK|Estados Unidos|Yakutat|M|
+YAM|Sault Ste Marie|ON|Canadá|Sault Ste Marie|M|
+YAY|St. Anthony|NL|Canadá|St. Anthony|M|
+YAZ|Tofino|BC|Canadá|Tofino / Long Beach|M|
+YBC|Baie-Comeau|QC|Canadá|Baie-Comeau|M|
+YBG|Saguenay|QC|Canadá|Saguenay-Bagotville|M|
+YBK|Baker Lake|NU|Canadá|Baker Lake|M|
+YBL|Campbell River|BC|Canadá|Campbell River|M|
+YBP|Yibin (Cuiping)||China|Yibin Wuliangye|M|
+YBR|Brandon|MB|Canadá|Brandon Municipal|M|
+YBX|Blanc-Sablon|QC|Canadá|Lourdes-de-Blanc-Sablon|M|
+YBY|Bonnyville|AB|Canadá|Bonnyville|M|
+YCB|Cambridge Bay|NU|Canadá|Cambridge Bay|M|
+YCD|Nanaimo|BC|Canadá|Nanaimo|M|
+YCG|Castlegar|BC|Canadá|Castlegar/West Kootenay|M|
+YCM|Niagara-on-the-Lake|ON|Canadá|Niagara District|M|
+YDA|Dawson City|YT|Canadá|Dawson City|M|
+YDF|Deer Lake|NL|Canadá|Deer Lake|M|
+YDN|Dauphin|MB|Canadá|Dauphin Barker|M|
+YEI|Yenişehir||Turquia|Bursa Yenişehir|M|
+YEV|Inuvik|NT|Canadá|Inuvik Mike Zubko|M|
+YFB|Iqaluit|NU|Canadá|Iqaluit|M|
+YFC|Fredericton|NB|Canadá|Fredericton|M|
+YFS|Fort Simpson|NT|Canadá|Fort Simpson|M|
+YGJ|Yonago||Japão|Yonago Kitaro Airport / JASDF Miho Air Base|M|
+YGL|La Grande Rivière|QC|Canadá|La Grande Rivière|M|
+YGP|Gaspé|QC|Canadá|Michel-Pouliot Gaspé|M|
+YGR|Les Îles-de-la-Madeleine|QC|Canadá|Îles-de-la-Madeleine|M|
+YGV|Havre-Saint-Pierre|QC|Canadá|Havre-Saint-Pierre|M|
+YGW|Kuujjuarapik|QC|Canadá|Kuujjuarapik|M|
+YHU|Montréal|QC|Canadá|Montréal / Saint-Hubert Metropolitan|M|
+YHY|Hay River|NT|Canadá|Hay River / Merlyn Carter|M|
+YIC|Yichun||China|Yichun Mingyueshan|M|
+YIE|Arxan||China|Arxan Yi'ershi|M|
+YIF|St-Augustin|QC|Canadá|St Augustin|M|
+YIH|Yichang (Xiaoting)||China|Yichang Sanxia|M|
+YIN|Ili (Yining / Ghulja)||China|Ili Yining|M|
+YIV|Island Lake|MB|Canadá|Island Lake|M|
+YKA|Kamloops|BC|Canadá|Kamloops John Moose Fulton Field|M|
+YKF|Breslau|ON|Canadá|Region of Waterloo|M|
+YKH|Yingkou (Laobian)||China|Yingkou Lanqi|M|
+YKL|Schefferville|QC|Canadá|Schefferville|M|
+YKM|Yakima|WA|Estados Unidos|Yakima Air Terminal McAllister Field|M|
+YKO|Hakkari||Turquia|Hakkari Yüksekova|M|
+YLK|Barrie|ON|Canadá|Barrie-Lake Simcoe|M|
+YLL|Lloydminster|AB|Canadá|Lloydminster|M|
+YLX|Yulin||China|Yulin Fumian|M|
+YMM|Fort McMurray|AB|Canadá|Fort McMurray|M|
+YMO|Moosonee|ON|Canadá|Moosonee|M|
+YMS|Yurimaguas||Peru|Moises Benzaquen Rengifo|M|
+YMT|Chibougamau|QC|Canadá|Chapais|M|
+YMX|Montréal|QC|Canadá|Montreal Mirabel|M|
+YNA|Natashquan|QC|Canadá|Natashquan|M|
+YND|Gatineau|QC|Canadá|Ottawa / Gatineau|M|
+YNJ|Yanji||China|Yanji Chaoyangchuan|M|
+YNL|Points North Landing|SK|Canadá|Points North Landing|M|
+YOJ|High Level|AB|Canadá|High Level|M|
+YOL|Yola||Nigéria|Yola|M|
+YPA|Prince Albert|SK|Canadá|Prince Albert Glass Field|M|
+YPE|Peace River|AB|Canadá|Peace River|M|
+YPL|Pickle Lake|ON|Canadá|Pickle Lake|M|
+YPN|Port-Menier|QC|Canadá|Port-Menier|M|
+YPQ|Peterborough|ON|Canadá|Peterborough|M|
+YPR|Prince Rupert|BC|Canadá|Prince Rupert|M|
+YPW|Powell River|BC|Canadá|Powell River|M|
+YPX|Puvirnituq|QC|Canadá|Puvirnituq|M|
+YPY|Fort Chipewyan|AB|Canadá|Fort Chipewyan|M|
+YPZ|Burns Lake|BC|Canadá|Burns Lake|M|
+YQA|Gravenhurst|ON|Canadá|Muskoka|M|
+YQD|The Pas|MB|Canadá|The Pas|M|
+YQH|Watson Lake|YT|Canadá|Watson Lake|M|
+YQK|Kenora|ON|Canadá|Kenora|M|
+YQL|Lethbridge|AB|Canadá|Lethbridge County|M|
+YQM|Moncton|NB|Canadá|Greater Moncton Roméo LeBlanc|M|
+YQN|Nakina|ON|Canadá|Nakina|M|
+YQQ|Comox|BC|Canadá|Comox Valley International Airport / CFB Comox|M|
+YQR|Regina|SK|Canadá|Regina|M|
+YQT|Thunder Bay|ON|Canadá|Thunder Bay|M|
+YQU|Grande Prairie|AB|Canadá|Grande Prairie|M|
+YQX|Gander|NL|Canadá|Gander|M|
+YQY|Sydney|NS|Canadá|Sydney / J.A. Douglas McCurdy|M|
+YQZ|Quesnel|BC|Canadá|Quesnel|M|
+YRB|Resolute Bay|NU|Canadá|Resolute Bay|M|
+YRJ|Roberval|QC|Canadá|Roberval|M|
+YRL|Red Lake|ON|Canadá|Red Lake|M|
+YRO|Ottawa|ON|Canadá|Ottawa / Rockcliffe|M|
+YRT|Rankin Inlet|NU|Canadá|Rankin Inlet|M|
+YSB|Sudbury|ON|Canadá|Sudbury|M|
+YSF|Stony Rapids|SK|Canadá|Stony Rapids|M|
+YSJ|Saint John|NB|Canadá|Saint John|M|
+YSM|Fort Smith|NT|Canadá|Fort Smith|M|
+YSQ|Qian Gorlos Mongol Autonomous County||China|Songyuan Chaganhu|M|
+YTH|Thompson|MB|Canadá|Thompson|M|
+YTS|Timmins|ON|Canadá|Timmins/Victor M. Power|M|
+YTY|Yangzhou||China|Yangzhou Taizhou|M|
+YTZ|Toronto|ON|Canadá|Billy Bishop Toronto City|M|
+YUM|Yuma|AZ|Estados Unidos|Yuma International Airport / Marine Corps Air Station Yuma|M|
+YUS|Yushu (Batang)||China|Yushu Batang|M|
+YUX|Sanirajak|NU|Canadá|Hall Beach|M|
+YUY|Rouyn-Noranda|QC|Canadá|Rouyn Noranda|M|
+YVB|Bonaventure|QC|Canadá|Bonaventure|M|
+YVC|La Ronge|SK|Canadá|La Ronge|M|
+YVO|Val-d'Or|QC|Canadá|Val-d'Or|M|
+YVP|Kuujjuaq|QC|Canadá|Kuujjuaq|M|
+YVQ|Norman Wells|NT|Canadá|Norman Wells|M|
+YVV|Wiarton|ON|Canadá|Wiarton|M|
+YWK|Wabush|NL|Canadá|Wabush|M|
+YWL|Williams Lake|BC|Canadá|Williams Lake|M|
+YXC|Cranbrook|BC|Canadá|Cranbrook/Canadian Rockies|M|
+YXH|Medicine Hat|AB|Canadá|Medicine Hat|M|
+YXJ|Fort Saint John|BC|Canadá|Fort St John / North Peace|M|
+YXL|Sioux Lookout|ON|Canadá|Sioux Lookout|M|
+YXS|Prince George|BC|Canadá|Prince George (International)|M|
+YXT|Terrace|BC|Canadá|Northwest Regional Airport Terrace-Kitimat|M|
+YXU|Londres|ON|Canadá|London|M|London
+YXX|Abbotsford|BC|Canadá|Abbotsford|M|
+YXY|Whitehorse|YT|Canadá|Whitehorse / Erik Nielsen|M|
+YYA|Yueyang (Yueyanglou)||China|Yueyang Sanhe|M|
+YYB|North Bay|ON|Canadá|North Bay Jack Garland|M|
+YYD|Smithers|BC|Canadá|Smithers|M|
+YYE|Fort Nelson|BC|Canadá|Fort Nelson|M|
+YYF|Penticton|BC|Canadá|Penticton|M|
+YYG|Charlottetown|PE|Canadá|Charlottetown|M|
+YYL|Lynn Lake|MB|Canadá|Lynn Lake|M|
+YYQ|Churchill|MB|Canadá|Churchill|M|
+YYR|Goose Bay|NL|Canadá|Goose Bay|M|
+YYY|Mont-Joli|QC|Canadá|Mont Joli|M|
+YZF|Yellowknife|NT|Canadá|Yellowknife|M|
+YZP|Sandspit|BC|Canadá|Sandspit|M|
+YZS|Coral Harbour|NU|Canadá|Coral Harbour|M|
+YZT|Port Hardy|BC|Canadá|Port Hardy|M|
+YZU|Whitecourt|AB|Canadá|Whitecourt|M|
+YZV|Sept-Îles|QC|Canadá|Sept-Îles|M|
+YZY|Zhangye (Ganzhou)||China|Zhangye Ganzhou|M|
+ZAL|Valdivia||Chile|Pichoy|M|
+ZAT|Zhaotong||China|Zhaotong Zhaoyang|M|
+ZBF|South Tetagouche|NB|Canadá|Bathurst|M|
+ZBR|Konarak||Irã|Chabahar Konarak|M|
+ZCL|Zacatecas|ZAC|México|General Leobardo C. Ruiz|M|
+ZEL|Bella Bella|BC|Canadá|Bella Bella (Campbell Island)|M|
+ZHY|Zhongwei (Shapotou)||China|Zhongwei Shapotou|M|
+ZIG|Ziguinchor||Senegal|Ziguinchor|M|
+ZIX|Zhigansk||Rússia|Zhigansk|M|
+ZKP|Zyryanka||Rússia|Zyryanka|M|
+ZLO|Manzanillo|COL|México|Playa de Oro|M|
+ZMT|Masset|BC|Canadá|Masset|M|
+ZND|Zinder||Níger|Zinder|M|
+ZNE|Newman|WA|Austrália|Newman|M|
+ZOS|Osorno||Chile|Cañal Bajo Carlos Hott Siebert|M|
+ZQZ|Zhangjiakou||China|Zhangjiakou Ningyuan|M|
+ZSJ|Sandy Lake|ON|Canadá|Sandy Lake|M|
+ZYI|Zunyi||China|Zunyi Xinzhou|M|
+</script>
+<script>
+// ---------- busca de aeroportos (v2.2) ----------
+// Cada linha: código|cidade|estado|país|nome do aeroporto|L (grande) ou M (médio)|outros nomes
+let AERO = null, AEROMAP = {};
+const semAcento = t => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+function carregaAero(){
+  if (AERO) return AERO;
+  AERO = document.getElementById("dadosAero").textContent.trim().split("\n").map(l => {
+    const [c, cid, uf, pais, nome, tam, alt] = l.split("|");
+    const o = { c, cid, uf, pais, nome, grande: tam === "L", busca: semAcento([cid, nome, alt, pais].join(" ")), cidN: semAcento(cid) };
+    AEROMAP[c] = o; return o;
+  });
+  return AERO;
+}
+function aeroTxt(o){ return o.c + " — " + o.cid + (o.uf ? ", " + o.uf : ""); }
+function aeroCod(el){
+  const v = el.value.trim(); if (!v) return "";
+  const m = v.match(/^([A-Za-z]{3})(?=$|\s|—|-)/);
+  return m ? m[1].toUpperCase() : v.toUpperCase();
+}
+function aeroSet(el, cod){ carregaAero(); const o = AEROMAP[cod]; el.value = o ? aeroTxt(o) : cod; }
+function aeroBusca(q){
+  const n = semAcento(q.trim()); if (!n) return [];
+  const N = n.toUpperCase(), res = [];
+  for (const o of carregaAero()){
+    let p = -1;
+    if (o.c === N) p = 0;
+    else if (n.length <= 3 && o.c.startsWith(N)) p = 2;
+    else if (o.cidN.startsWith(n)) p = 1;
+    else if ((" " + o.busca).includes(" " + n)) p = 3;
+    else if (n.length >= 3 && o.busca.includes(n)) p = 4;
+    if (p >= 0) res.push([p, o.grande ? 0 : 1, o]);
+  }
+  res.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2].c.localeCompare(b[2].c));
+  return res.slice(0, 8).map(r => r[2]);
+}
+function ligaAero(el){
+  const box = document.createElement("div"); box.className = "aero-box";
+  el.parentNode.insertBefore(box, el); box.appendChild(el);
+  const ul = document.createElement("ul"); ul.className = "aero-lista"; ul.hidden = true; ul.setAttribute("role", "listbox"); box.appendChild(ul);
+  let itens = [], ativo = -1;
+  const fecha = () => { ul.hidden = true; ativo = -1; };
+  const escolhe = o => { el.value = aeroTxt(o); fecha(); el.dispatchEvent(new Event("change", { bubbles: true })); el.dispatchEvent(new Event("input", { bubbles: true })); };
+  const marca = () => [...ul.children].forEach((li, i) => li.classList.toggle("ativo", i === ativo));
+  function mostra(){
+    const v = el.value.trim();
+    if (!v || /^[A-Z]{3} — /.test(v)) { fecha(); return; }
+    itens = aeroBusca(v); ul.innerHTML = ""; ativo = itens.length ? 0 : -1;
+    if (!itens.length){ const li = document.createElement("li"); li.className = "vazio"; li.textContent = "Nenhum aeroporto encontrado. Digite outra cidade ou o código de 3 letras."; ul.appendChild(li); }
+    itens.forEach(o => {
+      const li = document.createElement("li"); li.setAttribute("role", "option");
+      const b = document.createElement("b"); b.textContent = o.c; li.appendChild(b);
+      li.appendChild(document.createTextNode(" — " + o.cid + (o.uf ? ", " + o.uf : "") + " · " + o.pais));
+      const sm = document.createElement("small"); sm.textContent = o.nome; li.appendChild(sm);
+      li.addEventListener("mousedown", e => { e.preventDefault(); escolhe(o); });
+      ul.appendChild(li);
+    });
+    ul.hidden = false; marca();
+  }
+  el.addEventListener("input", e => { if (e.isTrusted) mostra(); });
+  el.addEventListener("focus", () => { if (/^[A-Z]{3} — /.test(el.value)) el.select(); });
+  el.addEventListener("keydown", e => {
+    if (ul.hidden || !itens.length) return;
+    if (e.key === "ArrowDown"){ ativo = (ativo + 1) % itens.length; marca(); e.preventDefault(); }
+    else if (e.key === "ArrowUp"){ ativo = (ativo - 1 + itens.length) % itens.length; marca(); e.preventDefault(); }
+    else if (e.key === "Enter"){ if (ativo >= 0){ escolhe(itens[ativo]); e.preventDefault(); } }
+    else if (e.key === "Escape") fecha();
+  });
+  el.addEventListener("blur", () => {
+    setTimeout(fecha, 150);
+    const c = aeroCod(el); carregaAero();
+    if (/^[A-Z]{3}$/.test(c) && AEROMAP[c] && !/ — /.test(el.value)) el.value = aeroTxt(AEROMAP[c]);
+  });
+}
+document.querySelectorAll("input.aero").forEach(ligaAero);
+aeroSet(document.getElementById("origem"), "XNA"); aeroSet(document.getElementById("conexao"), "GRU");
+</script>
 <script>
 const REPO = "d6t29ggrmy-del/bot-viagens", RAMO = "main";
 const COTA = 250, POR_COMB_MES = 43, PARADA_DIAS = 30;
@@ -336,10 +3669,10 @@ const consumoMes = lista => lista.filter(v => v.status === "ativa").reduce((s,v)
 // ---------- montagem da nova viagem ----------
 function limpaNome(t){ return t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-|-$/g,""); }
 function montarLinhas(){
-  const f = { pass: limpaNome($("#pass").value), origem: $("#origem").value.trim().toUpperCase(), destino: $("#destino").value.trim().toUpperCase(),
+  const f = { pass: limpaNome($("#pass").value), origem: aeroCod($("#origem")), destino: aeroCod($("#destino")),
               ida: $("#ida").value, volta: $("#volta").value, flex: $("#flex").value, adultos: $("#adultos").value || "1",
               criancas: $("#criancas").value || "0", target: $("#target").value.trim(), dur: $("#duracao").value.trim(),
-              modo: $("#modo").value, conexao: $("#conexao").value.trim().toUpperCase(), conDom: $("#conexaoDom").value.trim().toUpperCase(), fmin: $("#folgaMin").value.trim(),
+              modo: $("#modo").value, conexao: aeroCod($("#conexao")), conDom: aeroCod($("#conexaoDom")), fmin: $("#folgaMin").value.trim(),
               fideal: $("#folgaIdeal").value.trim(), fmax: $("#folgaMax").value.trim(), mala: $("#mala").value,
               freq: $("#freq").value, mensalAte: $("#mensalAte").value };
   const multi = f.modo === "multi", fases = f.freq === "fases";
@@ -623,7 +3956,7 @@ $("#form").addEventListener("input", atualizarPrevia);
 $("#modo").addEventListener("change", () => { ajustarTipo(); atualizarPrevia(); });
 $("#freq").addEventListener("change", () => { ajustarTipo(); atualizarPrevia(); });
 prepararData($("#ida")); prepararData($("#volta")); prepararData($("#mensalAte"));
-$("#form").addEventListener("reset", () => setTimeout(() => { $("#origem").value = "XNA"; $("#conexao").value = "GRU"; $("#conexaoDom").value = ""; $("#ida")._sync(); $("#volta")._sync(); $("#mensalAte")._sync(); ajustarTipo(); atualizarPrevia(); $("#msg").innerHTML = ""; }));
+$("#form").addEventListener("reset", () => setTimeout(() => { aeroSet($("#origem"), "XNA"); aeroSet($("#conexao"), "GRU"); $("#conexaoDom").value = ""; $("#ida")._sync(); $("#volta")._sync(); $("#mensalAte")._sync(); ajustarTipo(); atualizarPrevia(); $("#msg").innerHTML = ""; }));
 $("#ida").addEventListener("change", () => { if ($("#ida").value) $("#volta").min = somaDias($("#ida").value, 1); });
 $("#form").addEventListener("submit", async ev => {
   ev.preventDefault();
